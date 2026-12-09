@@ -1,0 +1,102 @@
+# Presisi7 — Fase 1 Foundation
+
+Baseline implementasi mengikuti **PRD Presisi7 v2.0.0**. Keputusan DEC-01 sampai DEC-06 disetujui dengan rekomendasi default PRD:
+
+| ID | Keputusan implementasi |
+|---|---|
+| DEC-01 | Satu sesi harian; satu rekap attendance per siswa per tanggal WIB. |
+| DEC-02 | Scan masuk setelah `check_in_end` ditolak (`OUTSIDE_CHECKIN_WINDOW`). |
+| DEC-03 | Pengajuan izin/sakit retrospektif diperbolehkan dan tetap memerlukan persetujuan. |
+| DEC-04 | Akun siswa memakai alias internal Supabase Auth berbasis SHA-256 dari NIS yang dinormalisasi (`trim().toLowerCase()`), format `s-<hex-sha256>@auth.presisi7.invalid`; tidak mengandalkan email delivery. Password awal acak individual. |
+| DEC-05 | Notifikasi WA/email di luar rilis inti; desain event/outbox disiapkan pada fase backend. |
+| DEC-06 | Satu Supabase project untuk satu sekolah. |
+
+## Stack
+
+React 19, Vite, TypeScript strict, Tailwind CSS v4, shadcn/ui configuration, lucide-react, TanStack Query, React Hook Form, Zod, React Router, Supabase JS. Dependensi scanner, QR generator, chart, dan PDF sudah didaftarkan untuk fase fitur berikutnya.
+
+## Menjalankan frontend
+
+1. Install Node.js 22 LTS atau versi kompatibel.
+2. `npm install`
+3. `cp .env.example .env.local`
+4. Isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` dari Supabase project development.
+5. `npm run dev`
+
+Jangan pernah menaruh `SUPABASE_SERVICE_ROLE_KEY`, secret scheduler, QR raw token, atau device secret pada variabel `VITE_*`.
+
+## Menjalankan Supabase lokal
+
+1. Install Docker dan Supabase CLI secara lokal.
+2. `supabase start`
+3. `supabase db reset`
+4. `supabase status` untuk mengambil URL dan anon key lokal, lalu isi `.env.local`.
+5. `npm run dev`
+
+Migrasi yang sudah diterapkan pada **Presisi7-dev**:
+- `0001_extensions_enums_core.sql`
+- `0002_integrity_indexes_triggers.sql`
+- `0003_rls_grants_policies.sql`
+- `0004_enrollment_effectivity.sql`
+- `0005_private_helpers_and_integrity.sql`
+- `0006_rpc_scan_qr_attendance.sql`
+- `0007_rpc_manual_attendance.sql`
+- `0008_rpc_attendance_requests.sql`
+- `0009_rpc_qr_device.sql`
+- `0010_rpc_daily_alpa_summary.sql`
+- `0011_rpc_bootstrap_admin.sql`
+- `0012_security_hardening.sql`
+- `0013_read_rpcs_and_fk_indexes.sql`
+- `0014_storage_buckets_policies.sql`
+- `0015_rpc_audit_logs.sql`
+- `0016_rpc_master_data.sql`
+- `0017_fix_create_class_signature.sql`
+- `0018_rpc_list_staff.sql`
+- `0019_wali_deletes_import.sql`
+- `0020_rpc_update_student.sql`
+- `0021_rpc_schedule.sql`
+- `0022_rpc_default_schedule.sql`
+- `0023_rpc_calendar.sql`
+- `0024_fix_holiday_count.sql`
+- `0025_rpc_qr_status.sql`
+
+`supabase db reset` harus dijalankan pada database development kosong. Jangan menjalankan reset pada production. Migration yang telah diterapkan di production tidak boleh diedit; buat migration baru.
+
+## Status implementasi
+
+**Selesai dan terverifikasi:** struktur Vite/React, strict TypeScript config, query provider, Supabase client bertipe (`src/lib/database.types.ts`), auth session provider, route guards, halaman konfigurasi/login awal, AppShell dengan logo utama Presisi7 dan navigasi mobile, dashboard berbasis data nyata, halaman Data Master (tahun ajaran, wali kelas, kelas, siswa), edit siswa termasuk pindah kelas, jadwal per kelas dan default sekolah, kalender sekolah dengan libur akhir pekan otomatis dan libur custom, kartu QR ukuran CR80 85,6 × 53,98 mm dengan identitas SMK Negeri 7 Pandeglang, cetak PDF A4 individu dan massal per kelas, pengelolaan perangkat dengan pairing code, pasang browser, rotasi secret, dan cabut perangkat, scanner kamera dan input token manual dengan feedback hasil scan, pembuatan akun wali kelas lewat Edge Function, impor wali kelas dan siswa dari `.xlsx`, filter siswa per kelas, pagination 30/50/100, hapus kelas/wali/siswa termasuk hapus siswa massal, design tokens, konfigurasi Supabase, migrasi 0001–0025, invariant SQL, smoke test RPC, RLS matrix keenam role, Edge Functions `scan-qr`/`admin-create-user`/`mark-daily-alpa`, dan Storage policies. Profil admin pertama sudah di-bootstrap untuk akun `jefri@presisi7.com`.
+
+**Kontrak RPC:** lihat [`docs/FASE_2_RPC_CONTRACT.md`](docs/FASE_2_RPC_CONTRACT.md).
+
+**Belum dinyatakan selesai:** scheduler eksternal cron alpa, portal siswa, pengajuan izin, laporan, dan modul fase 5–6.
+
+## Pemeriksaan lokal
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+supabase db query --linked --file supabase/tests/database/schema_invariants.sql
+supabase db query --linked --file supabase/tests/database/rls_matrix.sql
+supabase db query --linked --file supabase/tests/database/fase2_rpc_smoke.sql
+supabase db query --linked --file supabase/tests/database/master_data_smoke.sql
+supabase db query --linked --file supabase/tests/database/staff_delete_import_smoke.sql
+supabase db query --linked --file supabase/tests/database/schedule_smoke.sql
+supabase db query --linked --file supabase/tests/database/calendar_smoke.sql
+```
+
+UI smoke test memakai Chrome yang sudah terpasang dan dev server yang berjalan:
+
+```powershell
+$env:P7_TEST_PASSWORD = '<password akun uji>'
+node scripts/e2e-smoke.mjs
+```
+
+Tambahkan `P7_E2E_MUTATIONS=1` untuk menguji alur sukses membuat tahun
+ajaran, kelas, siswa, dan menonaktifkan siswa. Data uji harus dibersihkan
+setelahnya karena alur tersebut menulis ke database development.
+
+Smoke test Fase 2 berjalan di dalam transaksi dan selalu `rollback`, jadi aman
+dijalankan pada database development. Jangan menjalankan test tersebut pada
+production.

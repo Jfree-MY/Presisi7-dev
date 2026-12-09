@@ -1,0 +1,11 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "unicorn"],
+  "rules": {
+    "no-debugger": "error",
+    "no-console": "warn",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-unused-vars": "error",
+    "react/jsx-no-useless-fragment": "warn"
+  }
+}
