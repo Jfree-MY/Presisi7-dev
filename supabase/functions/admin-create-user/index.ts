@@ -8,9 +8,7 @@ import { bearerToken, serviceClient } from "../_shared/supabase.ts";
 
 const STAFF_ROLES = new Set([
   "admin",
-  "kepala_sekolah",
   "petugas_tu",
-  "petugas_piket",
   "wali_kelas",
 ]);
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

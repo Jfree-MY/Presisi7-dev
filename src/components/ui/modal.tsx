@@ -28,6 +28,15 @@ export function Modal({ open, onClose, title, description, children }: ModalProp
     return () => dialog.removeEventListener("close", handleClose);
   }, [onClose]);
 
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
+
   return (
     <dialog
       ref={dialogRef}

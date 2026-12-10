@@ -1,0 +1,66 @@
+# Presisi7: Model Akun Master dan Siswa
+
+Status per 10 Desember 2026. Perubahan ini menyiapkan pemisahan akun master (staf) dan akun siswa sebelum modul pengajuan dilanjutkan.
+
+## Peran yang dipakai
+
+| Jenis akun | Login | Role internal | Hak akses |
+| --- | --- | --- | --- |
+| Admin | Email + password | `admin` | Operator penuh: data master, akun, jadwal, kalender, QR, perangkat, laporan, review pengajuan |
+| Staff TU | Email + password | `petugas_tu` | Monitoring kehadiran, cetak laporan, setujui/tolak pengajuan izin/sakit |
+| Guru / Wali Kelas | Email + password | `wali_kelas` | Monitoring kehadiran dan laporan kelas binaan |
+| Siswa | NIS + password | `siswa` | Login portal siswa (UI portal menyusul) |
+
+Role lama dinormalisasi oleh migrasi `0028_account_model.sql`: `kepala_sekolah` menjadi `admin`, `petugas_piket` menjadi `petugas_tu`. Nilai enum lama tetap ada untuk riwayat, tetapi tidak dipakai untuk akun baru.
+
+## Alur operasional
+
+1. Admin membuat akun master di `/akun`, satu per satu atau impor `.xlsx` (`full_name`, `email`, `role`).
+2. Admin mengimpor akun siswa di `/akun` (`nis`, `full_name`, `gender`, `password`). Siswa baru otomatis dibuat, siswa lama dihubungkan ke akun login.
+3. Admin menyiapkan tahun ajaran aktif, kalender, jadwal, dan kelas beserta wali kelas di menu terkait.
+4. Admin memilih siswa di halaman Kelas, lalu memakai tombol **Masukkan ke kelas** untuk enrollment massal.
+5. QR per kelas, perangkat scanner, absensi, dan laporan berjalan seperti sebelumnya.
+
+## Implementasi
+
+- Halaman `/akun` hanya untuk admin, dengan tab **Akun master** dan **Akun siswa**.
+- Akun master memakai Edge Function `admin-create-user`. Password sementara dibuat otomatis dan hanya tampil sekali.
+- Akun siswa memakai Edge Function `admin-create-student-accounts`. Alias login siswa diturunkan dari NIS dengan SHA-256 dan domain internal, sama dengan kontrak login di `src/lib/auth-alias.ts`.
+- `rpc_list_student_accounts` menampilkan NIS, nama, kelas aktif, status akun, dan `user_id`.
+- `rpc_enroll_students` memasukkan hingga 200 siswa ke kelas pada tahun ajaran aktif, menangani enrollment yang sudah ada, dan mencatat audit.
+- Halaman Kelas memiliki **Impor grup** untuk memasukkan siswa ke kelas tertentu berdasarkan daftar NIS dari file `.xlsx`.
+- Admin dapat **reset password**, **aktifkan/nonaktifkan**, dan **hapus akun** secara massal. Tombol aksi muncul setelah akun dipilih lewat checkbox.
+- Tersedia **Pilih semua** pada daftar akun master dan akun siswa untuk menjalankan aksi massal.
+- Akun master memiliki pencarian nama akun, filter tipe akun (Admin, Staff TU, Guru/Wali Kelas), dan tabel kolom Nama Lengkap, Email, Role, Status.
+- Tombol aksi massal pada akun master dan akun siswa tersusun 2x2 di tampilan mobile agar mudah ditekan.
+- Akun siswa memiliki filter kelas, pilihan data tampil 25/50/100, dan kolom pencarian NIS/nama yang lebih lebar.
+- Admin dapat **menghapus akun** master dan siswa secara massal lewat checkbox lalu tombol **Hapus terpilih**. Untuk akun siswa, data siswa, kartu QR, enrollment, kehadiran, dan pengajuan terkait ikut dihapus permanen.
+- Halaman Data master dipecah menjadi **Tahun ajaran** (`/tahun-ajaran`) dan **Kelas** (`/kelas`). Halaman Kelas hanya untuk tambah kelas, impor anggota grup, dan melihat anggota kelas. Tambah, hapus, aktif, dan nonaktif siswa hanya dilakukan dari halaman Akun.
+- Impor akun memakai beberapa permintaan paralel dengan batas konkurensi, sehingga impor master dan siswa lebih cepat.
+- Akun guru tetap tersedia di daftar wali kelas untuk dipilih saat membuat kelas. Pembuatan akun dipusatkan di `/akun`.
+- Login memakai email untuk akun master dan NIS untuk akun siswa.
+
+## Verifikasi
+
+- `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` lulus.
+- Migrasi `0028_account_model.sql` diterapkan ke `Presisi7-dev`.
+- Edge Function `admin-create-user` dan `admin-create-student-accounts` berhasil dideploy.
+- Uji browser: membuat akun master baru, kredensial tampil sekali, impor akun master, membuat akun siswa, impor akun siswa, dan login siswa memakai NIS + password berhasil.
+- Uji browser: reset password master dan siswa menampilkan password sementara baru; nonaktifkan mengubah status menjadi Nonaktif dalam waktu kurang dari 1 detik; aktifkan kembali mengembalikan status Aktif.
+- Uji browser: aksi massal reset password, nonaktifkan, aktifkan, dan hapus berhasil untuk beberapa akun master sekaligus dan untuk akun siswa.
+- Uji browser: filter tipe akun master, filter kelas siswa, pilihan data tampil 25/50/100, dan pencarian NIS/nama berfungsi.
+- Uji browser: penghapusan massal lewat checkbox menghapus akun master dan akun siswa. Akun siswa yang memiliki kartu QR ikut menghapus data siswa dan token QR tanpa terblokir.
+- Uji browser: halaman `/tahun-ajaran` hanya menampilkan pengelolaan tahun ajaran, halaman `/kelas` hanya menampilkan kelas, tombol **Impor grup**, dan dialog **Anggota** tanpa kontrol tambah/hapus/aktif/nonaktif siswa. Rute lama `/data-master` dialihkan ke `/kelas`.
+- Uji browser: menghapus akun siswa yang memiliki enrollment, kartu QR, absensi, dan event kehadiran menghapus seluruh data terkait dari database. Data siswa tersisa tetap 8.
+- Uji browser: impor 3 akun master selesai sekitar 2 detik dengan 3 kredensial tampil benar.
+- Uji browser: **Impor grup** memasukkan 1 siswa ke kelas dari daftar NIS dan melaporkan 1 NIS yang tidak ditemukan.
+- Body halaman terkunci saat dialog impor terbuka, sehingga halaman di belakang popup tidak ikut bergeser.
+- Uji enrollment massal: memilih siswa di halaman Kelas lalu **Masukkan ke kelas** berhasil dan menampilkan notifikasi.
+- Data uji akun dibersihkan kembali; jumlah profil dan siswa kembali seperti semula.
+
+## Sisa pekerjaan akun
+
+1. Ganti password mandiri untuk akun siswa setelah login pertama.
+2. UI portal siswa (riwayat kehadiran dan pengajuan mandiri).
+3. Enrollment per siswa dengan tanggal efektif ketika siswa pindah kelas di tengah tahun ajaran.
+4. Riwayat aksi akun (reset password, aktivasi, nonaktivasi) di layar audit.

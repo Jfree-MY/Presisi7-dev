@@ -128,7 +128,7 @@ export function useMasterData(filters: MasterFilters) {
       let request = filters.classId
         ? client
             .from("students")
-            .select("id,nis,nisn,full_name,gender,is_active,student_enrollments!inner(class_id)", {
+            .select("id,nis,nisn,full_name,gender,is_active,user_id,student_enrollments!inner(class_id)", {
               count: "exact",
             })
             .eq("student_enrollments.class_id", filters.classId)
@@ -136,7 +136,7 @@ export function useMasterData(filters: MasterFilters) {
             .eq("student_enrollments.is_active", true)
         : client
             .from("students")
-            .select("id,nis,nisn,full_name,gender,is_active", { count: "exact" });
+            .select("id,nis,nisn,full_name,gender,is_active,user_id", { count: "exact" });
 
       if (term.length > 0) {
         request = request.or(`full_name.ilike.%${term}%,nis.ilike.%${term}%`);
@@ -154,6 +154,23 @@ export function useMasterData(filters: MasterFilters) {
     },
   });
 
+  const studentUserIds = (studentsQuery.data?.rows ?? [])
+    .map((student) => student.user_id)
+    .filter((id): id is string => Boolean(id));
+
+  const accountStatusQuery = useQuery({
+    queryKey: ["student-account-status", [...studentUserIds].sort().join(",")],
+    enabled: isAllowed && studentUserIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await getSupabase()
+        .from("profiles")
+        .select("id,is_active")
+        .in("id", studentUserIds);
+      if (error) throw error;
+      return (data ?? []) as Array<{ id: string; is_active: boolean }>;
+    },
+  });
+
   const classStudentCounts = new Map<string, number>();
   const enrolledStudentIds = new Set<string>();
   const displayEnrollmentByStudent = new Map<string, string>();
@@ -168,6 +185,11 @@ export function useMasterData(filters: MasterFilters) {
       enrollment.class_id,
       (classStudentCounts.get(enrollment.class_id) ?? 0) + 1,
     );
+  }
+
+  const accountActiveByUser = new Map<string, boolean>();
+  for (const profile of accountStatusQuery.data ?? []) {
+    accountActiveByUser.set(profile.id, profile.is_active);
   }
 
   return {
@@ -191,6 +213,7 @@ export function useMasterData(filters: MasterFilters) {
     classStudentCounts,
     studentCount: enrolledStudentIds.size,
     enrollmentByStudent: displayEnrollmentByStudent,
+    accountActiveByUser,
     refetchYears: yearsQuery.refetch,
     refetchClasses: classesQuery.refetch,
     refetchStudents: studentsQuery.refetch,

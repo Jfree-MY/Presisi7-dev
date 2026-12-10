@@ -6,3 +6,5 @@ dist
 .supabase
 .DS_Store
 *.tsbuildinfo
+.vercel
+.env*

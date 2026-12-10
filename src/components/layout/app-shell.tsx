@@ -2,15 +2,19 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
+  BarChart3,
   CalendarClock,
   CalendarDays,
+  CalendarRange,
+  ClipboardCheck,
+  GraduationCap,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
   MonitorSmartphone,
   QrCode,
   ScanLine,
-  Users,
   X,
 } from "lucide-react";
 import { useAuth } from "../../app/auth-provider";
@@ -18,32 +22,40 @@ import { getSupabase } from "../../lib/supabase";
 import type { AppRole } from "../../features/master-data/queries";
 
 const roleLabels: Record<AppRole, string> = {
-  admin: "Administrator",
-  kepala_sekolah: "Kepala sekolah",
-  petugas_tu: "Petugas TU",
-  petugas_piket: "Petugas piket",
-  wali_kelas: "Wali kelas",
+  admin: "Admin",
+  kepala_sekolah: "Admin",
+  petugas_tu: "Staff TU",
+  petugas_piket: "Staff TU",
+  wali_kelas: "Guru / Wali Kelas",
   siswa: "Siswa",
 };
 
 const navItems = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/akun", label: "Akun", icon: KeyRound },
   { to: "/scan", label: "Scanner", icon: ScanLine },
-  { to: "/data-master", label: "Data master", icon: Users },
+  { to: "/pengajuan", label: "Pengajuan", icon: ClipboardCheck },
+  { to: "/tahun-ajaran", label: "Tahun ajaran", icon: CalendarRange },
+  { to: "/kelas", label: "Kelas", icon: GraduationCap },
   { to: "/jadwal", label: "Jadwal", icon: CalendarClock },
   { to: "/kalender", label: "Kalender", icon: CalendarDays },
   { to: "/qr", label: "QR siswa", icon: QrCode },
   { to: "/perangkat", label: "Perangkat", icon: MonitorSmartphone },
+  { to: "/laporan", label: "Laporan", icon: BarChart3 },
 ];
 
 const breadcrumbLabels: Record<string, string> = {
   "/dashboard": "Dashboard",
+  "/akun": "Akun",
   "/scan": "Scanner",
-  "/data-master": "Data master",
+  "/pengajuan": "Pengajuan",
+  "/tahun-ajaran": "Tahun ajaran",
+  "/kelas": "Kelas",
   "/jadwal": "Jadwal",
   "/kalender": "Kalender",
   "/qr": "QR siswa",
   "/perangkat": "Perangkat",
+  "/laporan": "Laporan",
 };
 
 type Me = {

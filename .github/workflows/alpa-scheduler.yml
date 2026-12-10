@@ -1,0 +1,46 @@
+name: Presisi7 daily alpa scheduler
+
+# Memanggil Edge Function mark-daily-alpa. Aman dijalankan berkali-kali:
+# RPC rpc_mark_daily_alpa melewati hari libur, hari tanpa jadwal,
+# dan siswa yang sudah punya catatan kehadiran.
+on:
+  schedule:
+    # Setiap 15 menit. Jam 22:00-10:00 WIB menghasilkan skip yang murah.
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: presisi7-mark-daily-alpa
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Panggil mark-daily-alpa
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SUPABASE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::error::Secret SUPABASE_URL dan CRON_SECRET wajib diisi."
+            exit 1
+          fi
+
+          response=$(curl --silent --show-error --fail-with-body \
+            --retry 3 --retry-delay 10 --retry-connrefused \
+            --max-time 60 \
+            -X POST "$SUPABASE_URL/functions/v1/mark-daily-alpa" \
+            -H "Content-Type: application/json" \
+            -H "x-cron-secret: $CRON_SECRET" \
+            -d '{}')
+
+          echo "$response"
+
+          # Catat hasil penting ke ringkasan run tanpa membocorkan rahasia.
+          code=$(printf '%s' "$response" | sed -n 's/.*"code":"\([A-Z_]*\)".*/\1/p')
+          if [ -n "$code" ]; then
+            echo "### mark-daily-alpa: $code" >> "$GITHUB_STEP_SUMMARY"
+          fi

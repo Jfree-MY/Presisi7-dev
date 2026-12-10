@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
@@ -11,7 +12,16 @@ import {
 } from "lucide-react";
 import { getSupabase } from "../../lib/supabase";
 import { unwrapRpc } from "../../lib/rpc";
+import { useSchoolFormula } from "../../lib/school-settings";
 import { useMasterData } from "../master-data/queries";
+import { TrendChart } from "./trend-chart";
+import {
+  addDays,
+  buildTrendPoints,
+  formatPercent,
+  summarizeTrend,
+  type TrendRow,
+} from "./trend";
 
 const dayFormatter = new Intl.DateTimeFormat("id-ID", {
   weekday: "long",
@@ -59,8 +69,50 @@ export function DashboardPage() {
     },
   });
 
+  const canReviewRequests = role === "admin" || role === "petugas_tu";
+
+  const [trendDays, setTrendDays] = useState(14);
+  const trendStart = useMemo(() => addDays(today, -(trendDays - 1)), [today, trendDays]);
+  const formulaQuery = useSchoolFormula(canSeeSummary);
+
+  const trendQuery = useQuery({
+    queryKey: ["dashboard-trend", trendStart, today, role],
+    enabled: canSeeSummary,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("rpc_school_attendance_summary", {
+        p_start_date: trendStart,
+        p_end_date: today,
+      });
+      if (error) throw error;
+      return unwrapRpc<{ rows: TrendRow[]; totals: Record<string, number> }>(data);
+    },
+  });
+
+  const pendingRequestsQuery = useQuery({
+    queryKey: ["dashboard-pending-requests"],
+    enabled: canReviewRequests,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("rpc_list_attendance_requests", {
+        p_status: "pending",
+        p_request_type: "all",
+        p_limit: 1,
+        p_offset: 0,
+      });
+      if (error) throw error;
+      return unwrapRpc<{ total: number }>(data);
+    },
+  });
+
   const totals = summaryQuery.data?.totals ?? {};
   const totalRecords = Object.values(totals).reduce((sum, value) => sum + value, 0);
+
+  const formula = formulaQuery.data ?? "hadir_plus_terlambat";
+  const trendPoints = useMemo(
+    () => buildTrendPoints(trendQuery.data?.rows ?? [], trendStart, today, formula),
+    [trendQuery.data, trendStart, today, formula],
+  );
+  const trendSummary = useMemo(() => summarizeTrend(trendPoints), [trendPoints]);
+  const hasTrendData = trendSummary.recordedDays > 0;
 
   if (master.roleLoading) {
     return (
@@ -91,13 +143,81 @@ export function DashboardPage() {
       ) : role === "petugas_piket" ? (
         <div className="panel empty-panel">
           <ScanLine size={26} aria-hidden="true" />
-          <h2>Scanner belum tersedia</h2>
+          <h2>Mulai dari halaman scanner</h2>
           <p className="muted">
-            Halaman scan QR dan pemasangan perangkat sedang disiapkan. Fitur ini belum aktif.
+            Pasangkan perangkat bila belum terpasang, lalu scan kartu QR siswa. Petugas piket hanya dapat mencatat
+            kehadiran hari ini.
           </p>
+          <Link className="button-outline" to="/scan">
+            <ScanLine size={16} aria-hidden="true" /> Buka scanner
+          </Link>
         </div>
       ) : (
         <div className="dashboard-grid">
+          {canSeeSummary ? (
+            <section className="panel dashboard-trend-panel" aria-labelledby="trend-title">
+              <div className="panel-head">
+                <div>
+                  <h2 id="trend-title">Tren kehadiran {trendDays} hari terakhir</h2>
+                  <p className="muted">
+                    Persentase dihitung dari{" "}
+                    {formula === "hadir_plus_terlambat" ? "hadir + terlambat" : "hadir saja"} dibagi
+                    seluruh catatan pada hari itu.
+                  </p>
+                </div>
+                <div className="trend-range" role="group" aria-label="Rentang tren kehadiran">
+                  {[7, 14, 30].map((days) => (
+                    <button
+                      key={days}
+                      type="button"
+                      aria-pressed={trendDays === days}
+                      onClick={() => setTrendDays(days)}
+                    >
+                      {days} hari
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {trendQuery.isLoading ? (
+                <p className="loading-block">Memuat tren kehadiran...</p>
+              ) : trendQuery.isError ? (
+                <div className="inline-error" role="alert">
+                  <p>Tren kehadiran gagal dimuat.</p>
+                  <button type="button" className="button-quiet" onClick={() => void trendQuery.refetch()}>
+                    Coba lagi
+                  </button>
+                </div>
+              ) : !hasTrendData ? (
+                <div className="empty-panel empty-panel-compact">
+                  <CalendarDays size={24} aria-hidden="true" />
+                  <h3>Belum ada catatan dalam {trendDays} hari terakhir</h3>
+                  <p className="muted">
+                    Tren akan terisi setelah scan QR atau input manual kehadiran dijalankan.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <p className="trend-insight">
+                    Rata-rata <strong>{formatPercent(trendSummary.averageRate)}</strong> dari{" "}
+                    {trendSummary.recordedDays} hari tercatat
+                    {trendSummary.alpa > 0 ? (
+                      <>
+                        {" "}
+                        dan <strong className="trend-insight-alpa">{trendSummary.alpa} alpa</strong>
+                      </>
+                    ) : null}
+                    .
+                  </p>
+                  <TrendChart
+                    points={trendPoints}
+                    label={`Grafik persentase kehadiran ${trendDays} hari terakhir, ${trendSummary.recordedDays} hari memiliki catatan.`}
+                  />
+                </>
+              )}
+            </section>
+          ) : null}
+
           <section className="panel" aria-labelledby="summary-title">
             <div className="panel-head">
               <div>
@@ -165,8 +285,43 @@ export function DashboardPage() {
                   </div>
                 </li>
               </ul>
-              <Link className="button-outline" to="/data-master">
-                <Users size={16} aria-hidden="true" /> Kelola data master
+              <Link className="button-outline" to="/kelas">
+                <Users size={16} aria-hidden="true" /> Kelola kelas dan siswa
+              </Link>
+            </section>
+          ) : null}
+
+          {canReviewRequests ? (
+            <section className="panel" aria-labelledby="requests-title">
+              <div className="panel-head">
+                <div>
+                  <h2 id="requests-title">Pengajuan izin/sakit</h2>
+                  <p className="muted">Pengajuan yang menunggu keputusan admin/TU.</p>
+                </div>
+                {pendingRequestsQuery.data ? (
+                  <span className={`count-chip ${pendingRequestsQuery.data.total > 0 ? "count-chip-active" : ""}`}>
+                    {pendingRequestsQuery.data.total}
+                  </span>
+                ) : null}
+              </div>
+              {pendingRequestsQuery.isLoading ? (
+                <p className="loading-block">Memuat pengajuan...</p>
+              ) : pendingRequestsQuery.isError ? (
+                <div className="inline-error" role="alert">
+                  <p>Pengajuan gagal dimuat.</p>
+                  <button type="button" className="button-quiet" onClick={() => void pendingRequestsQuery.refetch()}>
+                    Coba lagi
+                  </button>
+                </div>
+              ) : (
+                <p className="muted">
+                  {pendingRequestsQuery.data?.total
+                    ? `${pendingRequestsQuery.data.total} pengajuan menunggu review.`
+                    : "Tidak ada pengajuan yang menunggu review."}
+                </p>
+              )}
+              <Link className="button-outline" to="/pengajuan">
+                <ClipboardList size={16} aria-hidden="true" /> Buka pengajuan
               </Link>
             </section>
           ) : null}

@@ -19,6 +19,12 @@ const headerAliases: Record<string, string> = {
   class: "class_name",
   class_name: "class_name",
   email: "email",
+  password: "password",
+  kata_sandi: "password",
+  sandi: "password",
+  role: "role",
+  peran: "role",
+  tipe_akun: "role",
 };
 
 function normalizeHeader(value: string): string {
@@ -75,6 +81,38 @@ export async function downloadStudentTemplate(): Promise<void> {
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, sheet, "Siswa");
   XLSX.writeFile(workbook, "template-siswa.xlsx");
+}
+
+export async function downloadMasterAccountTemplate(): Promise<void> {
+  const XLSX = await loadXlsx();
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ["full_name", "email", "role"],
+    ["Contoh Admin", "admin@sekolah.sch.id", "admin"],
+    ["Contoh Staff TU", "tu@sekolah.sch.id", "petugas_tu"],
+    ["Contoh Guru", "guru@sekolah.sch.id", "wali_kelas"],
+  ]);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, sheet, "Akun Master");
+  XLSX.writeFile(workbook, "template-akun-master.xlsx");
+}
+
+export async function downloadStudentAccountTemplate(): Promise<void> {
+  const XLSX = await loadXlsx();
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ["nis", "full_name", "gender", "password"],
+    ["2627002", "Nama Siswa", "L", "sandi-awal"],
+  ]);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, sheet, "Akun Siswa");
+  XLSX.writeFile(workbook, "template-akun-siswa.xlsx");
+}
+
+export async function downloadClassGroupTemplate(): Promise<void> {
+  const XLSX = await loadXlsx();
+  const sheet = XLSX.utils.aoa_to_sheet([["nis"], ["2627002"], ["2627003"]]);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, sheet, "Grup Kelas");
+  XLSX.writeFile(workbook, "template-grup-kelas.xlsx");
 }
 
 function csvValue(value: string): string {

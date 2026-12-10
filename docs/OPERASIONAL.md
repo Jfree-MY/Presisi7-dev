@@ -1,0 +1,133 @@
+# Presisi7 — Runbook Operasional
+
+Panduan untuk menjalankan Presisi7 setelah aplikasi dipakai harian. Semua perintah dijalankan dari root repo kecuali disebutkan lain.
+
+## 1. Ringkasan arsitektur
+
+| Bagian | Lokasi | Keterangan |
+| --- | --- | --- |
+| Frontend | Cloudflare Pages (rekomendasi) | React/Vite statis, env `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` |
+| Database + Auth + Storage | Supabase `Presisi7-dev` (`thqtxjbrnkcbdmddeahy`) | RLS aktif, semua mutasi lewat RPC |
+| Edge Functions | Supabase | `scan-qr`, `admin-create-user`, `mark-daily-alpa` |
+| Scheduler alpa | GitHub Actions `.github/workflows/alpa-scheduler.yml` | POST tiap 15 menit dengan `x-cron-secret` |
+
+Service role key **tidak boleh** masuk frontend. Hanya Edge Function yang memakainya.
+
+## 2. Secret yang wajib dipasang
+
+1. Supabase Edge Function secret:
+
+   ```powershell
+   supabase secrets set CRON_SECRET="<random-panjang>" --linked
+   ```
+
+2. GitHub Actions secret (repo Settings → Secrets and variables → Actions):
+
+   ```powershell
+   gh secret set SUPABASE_URL --body "https://thqtxjbrnkcbdmddeahy.supabase.co"
+   gh secret set CRON_SECRET --body "<sama dengan secret Supabase>"
+   ```
+
+3. Frontend env (Cloudflare Pages → Settings → Environment variables):
+
+   ```
+   VITE_SUPABASE_URL=https://thqtxjbrnkcbdmddeahy.supabase.co
+   VITE_SUPABASE_ANON_KEY=<anon/publishable key>
+   ```
+
+## 3. Scheduler alpa harian
+
+`mark-daily-alpa` dipanggil tiap 15 menit. RPC di dalamnya sudah idempoten per `run_id`, melewati hari libur/tanpa jadwal, dan tidak menimpa kehadiran yang sudah tercatat. Menjalankan berkali-kali aman dan murah.
+
+- Cek workflow: tab **Actions** → *Presisi7 daily alpa scheduler* → **Run workflow** untuk uji manual.
+- Log hasil ada di step summary: `ALPA_RECORDED`, `ALPA_JOB_SKIPPED`, `ALPA_JOB_ALREADY_RUNNING`, dst.
+- Alternatif bila GitHub Actions tidak dipakai: cron-job.org atau Cloudflare Worker cron, dengan request yang sama:
+
+  ```bash
+  curl -X POST "https://<ref>.supabase.co/functions/v1/mark-daily-alpa" \
+    -H "Content-Type: application/json" \
+    -H "x-cron-secret: $CRON_SECRET" -d '{}'
+  ```
+
+### Monitoring job
+
+```sql
+select run_date, job_name, status, processed, skipped, failed, started_at, finished_at, detail
+from presisi7_private.job_runs
+order by started_at desc
+limit 20;
+```
+
+Tindak lanjut:
+
+- `status = 'failed'` → cek `detail->>'error'`. `SCHOOL_SETTINGS_MISSING` berarti baris `school_settings` id 1 hilang.
+- Tidak ada baris baru beberapa jam pada hari sekolah → cek workflow Actions dan secret `CRON_SECRET`.
+- Alpa tidak terbentuk padahal hari sekolah → pastikan kalender tidak menandai hari itu `holiday`/`no_school` dan jadwal kelas aktif.
+
+Uji manual dari mesin lokal:
+
+```powershell
+$secret = "<CRON_SECRET>"
+Invoke-RestMethod -Method Post `
+  -Uri "https://thqtxjbrnkcbdmddeahy.supabase.co/functions/v1/mark-daily-alpa" `
+  -Headers @{ "x-cron-secret" = $secret } `
+  -ContentType "application/json" -Body '{}' | ConvertTo-Json -Depth 6
+```
+
+## 4. Deploy frontend ke Cloudflare Pages
+
+1. Build command `npm run build`, output `dist`.
+2. Pasang env `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` untuk Production dan Preview.
+3. Tambahkan `public/_redirects` berisi `/* /index.html 200` agar route React (mis. `/laporan`) tidak 404 saat refresh.
+4. Setelah domain jadi, isi di Supabase → Authentication → URL Configuration:
+   - **Site URL**: `https://<domain-pages>`
+   - **Redirect URLs**: `https://<domain-pages>/**` dan `http://localhost:5173/**` untuk pengembangan.
+
+Catatan LAN: kamera scanner butuh HTTPS atau `localhost`. Membuka lewat `http://192.168.x.x` membuat kamera diblokir browser; gunakan input token manual atau akses lewat HTTPS.
+
+## 5. Akun dan role
+
+- Admin pertama dibuat lewat `rpc_bootstrap_admin` (sudah dijalankan untuk `jefri@presisi7.com`).
+- **Akun master** (Admin, Staff TU, Guru/Wali Kelas) dibuat dari halaman `/akun` memakai email dan password. Password sementara hanya tampil sekali.
+- **Akun siswa** dibuat dari halaman `/akun` memakai NIS dan password. Impor `.xlsx` berisi `nis`, `full_name`, `gender`, `password`. Siswa login dengan NIS.
+- Akun guru yang sudah dibuat dipilih sebagai wali kelas saat menambah kelas di halaman Kelas.
+- Password sementara harus diganti lewat dashboard setelah login pertama.
+- Aktifkan **Leaked password protection** di Supabase → Authentication → Providers → Email.
+- Jangan pernah memberi role `service_role` ke pengguna aplikasi.
+
+## 6. Kalender dan jadwal
+
+- Halaman **Kalender**: generate hari libur akhir pekan untuk tahun ajaran aktif, tambah libur khusus (rentang tanggal), hapus bila salah.
+- Halaman **Jadwal**: atur jam masuk per kelas atau default sekolah; hari tanpa jadwal tidak menghasilkan alpa.
+- Perubahan kalender langsung dipakai oleh scanner, persetujuan izin/sakit, dan job alpa.
+
+## 7. Rutinitas pemeliharaan
+
+| Frekuensi | Tindakan |
+| --- | --- |
+| Harian | Cek dashboard (pengajuan menunggu, rekap hari ini) dan job alpa di `job_runs` |
+| Mingguan | Cek `audit_logs` untuk aksi admin tak terduga; pastikan device pairing hanya perangkat dikenal |
+| Bulanan | Rotate device secret dari halaman Perangkat bila ada perangkat hilang; review token QR kedaluwarsa |
+| Per semester | Buat tahun ajaran baru, impor siswa, generate kalender, cetak ulang kartu QR kelas |
+
+## 8. Backup dan pemulihan
+
+- Supabase free tier menyediakan backup harian terbatas; untuk data penting lakukan ekspor manual berkala:
+
+  ```powershell
+  supabase db dump --linked --data-only -f backup-data-$(Get-Date -Format yyyyMMdd).sql
+  ```
+
+- Simpan file backup di luar repo (jangan commit, sudah tercakup `.gitignore` bila diletakkan di root dengan pola yang sesuai).
+- Uji restore di project terpisah, bukan di `Presisi7-dev`.
+
+## 9. Troubleshooting cepat
+
+| Gejala | Cek |
+| --- | --- |
+| Login gagal | Env frontend, status user di Auth, Site URL/Redirect URLs |
+| Scan gagal `DEVICE_NOT_PAIRED` | Halaman Perangkat, pairing ulang browser |
+| Scan gagal `TOKEN_REVOKED` | Cetak ulang kartu dari halaman QR (token lama sengaja dicabut) |
+| Pengajuan ditolak `OVERLAP` | Sudah ada pengajuan izin/sakit aktif pada rentang tanggal itu |
+| Pengajuan siswa ditolak | `school_settings.allow_student_leave_request` harus `true` |
+| Rekap kosong | Rentang tanggal, filter kelas, dan pastikan ada catatan kehadiran |

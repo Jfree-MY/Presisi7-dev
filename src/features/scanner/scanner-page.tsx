@@ -377,7 +377,7 @@ export function ScannerPage() {
         <div className="panel empty-panel">
           <LockKeyhole size={26} aria-hidden="true" />
           <h2>Akses scanner dibatasi</h2>
-          <p className="muted">Scanner hanya untuk admin, TU, dan petugas piket.</p>
+          <p className="muted">Scanner hanya untuk Admin dan Staff TU.</p>
         </div>
       </section>
     );

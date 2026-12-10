@@ -48,10 +48,10 @@ export function LoginPage() {
     <main className="auth-page">
       <section className="auth-card">
         <div className="brand-lockup"><div className="brand-mark"><img src="/icon-presisi7.png" alt="Presisi7" /></div><div><strong>Presisi7</strong><span>Student Attendance System</span></div></div>
-        <div className="auth-heading"><p className="eyebrow">SELAMAT DATANG</p><h1>Masuk ke akun Anda</h1><p className="muted">Gunakan identitas akun yang diberikan oleh administrator sekolah.</p></div>
+        <div className="auth-heading"><p className="eyebrow">SELAMAT DATANG</p><h1>Masuk ke akun Anda</h1><p className="muted">Gunakan email untuk akun master, atau NIS untuk akun siswa.</p></div>
         <form onSubmit={(event) => void onSubmit(event)} className="form-stack">
-          <label className="field-label" htmlFor="identity">Identitas akun</label>
-          <input id="identity" autoComplete="username" placeholder="NIS / identitas akun" {...register("identity")} aria-invalid={Boolean(errors.identity)} />
+          <label className="field-label" htmlFor="identity">Email atau NIS</label>
+          <input id="identity" autoComplete="username" placeholder="Email master atau NIS siswa" {...register("identity")} aria-invalid={Boolean(errors.identity)} />
           {errors.identity && <span className="field-error">{errors.identity.message}</span>}
           <label className="field-label" htmlFor="password">Kata sandi</label>
           <input id="password" type="password" autoComplete="current-password" placeholder="Masukkan kata sandi" {...register("password")} aria-invalid={Boolean(errors.password)} />

@@ -1,0 +1,113 @@
+import { useQuery } from "@tanstack/react-query";
+import { getSupabase } from "../../lib/supabase";
+import { unwrapRpc } from "../../lib/rpc";
+
+export type LeaveRequestType = "izin" | "sakit";
+export type LeaveRequestStatus = "pending" | "approved" | "rejected";
+
+export type LeaveRequestRow = {
+  request_id: string;
+  student_id: string;
+  student_name: string;
+  nis: string;
+  class_name: string;
+  request_type: LeaveRequestType;
+  start_date: string;
+  end_date: string;
+  reason: string;
+  status: LeaveRequestStatus;
+  review_notes: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+  submitted_by_name: string;
+  reviewed_by_name: string;
+  attachment_path: string | null;
+  has_attachment: boolean;
+};
+
+export type LeaveRequestFilters = {
+  status: LeaveRequestStatus | "all";
+  requestType: LeaveRequestType | "all";
+  search: string;
+  page: number;
+  pageSize: number;
+};
+
+export type LeaveStudent = {
+  studentId: string;
+  studentName: string;
+  className: string;
+  nis: string;
+};
+
+export function useLeaveRequests(filters: LeaveRequestFilters) {
+  return useQuery({
+    queryKey: [
+      "leave-requests",
+      filters.status,
+      filters.requestType,
+      filters.search,
+      filters.page,
+      filters.pageSize,
+    ],
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("rpc_list_attendance_requests", {
+        p_status: filters.status,
+        p_request_type: filters.requestType,
+        ...(filters.search.trim() ? { p_search: filters.search.trim() } : {}),
+        p_limit: filters.pageSize,
+        p_offset: (filters.page - 1) * filters.pageSize,
+      });
+      if (error) throw error;
+      return unwrapRpc<{ requests: LeaveRequestRow[]; total: number }>(data);
+    },
+  });
+}
+
+type EnrollmentRow = {
+  student_id: string;
+  students: { id: string; full_name: string; is_active: boolean } | null;
+  classes: { id: string; name: string } | null;
+};
+
+export function useLeaveStudents(enabled: boolean) {
+  return useQuery({
+    queryKey: ["leave-students"],
+    enabled,
+    queryFn: async (): Promise<LeaveStudent[]> => {
+      const client = getSupabase();
+      const { data: year, error: yearError } = await client
+        .from("academic_years")
+        .select("id")
+        .eq("is_active", true)
+        .maybeSingle();
+      if (yearError) throw yearError;
+      if (!year?.id) return [];
+
+      const { data, error } = await client
+        .from("student_enrollments")
+        .select("student_id, students!inner(id,full_name,is_active), classes!inner(id,name)")
+        .eq("academic_year_id", year.id)
+        .eq("is_active", true);
+      if (error) throw error;
+
+      const rows = (data ?? []) as unknown as EnrollmentRow[];
+      const seen = new Map<string, LeaveStudent>();
+      for (const row of rows) {
+        if (!row.students?.is_active) continue;
+        if (seen.has(row.student_id)) continue;
+        seen.set(row.student_id, {
+          studentId: row.student_id,
+          studentName: row.students.full_name,
+          className: row.classes?.name ?? "-",
+          nis: "",
+        });
+      }
+      return [...seen.values()].sort(
+        (left, right) =>
+          left.className.localeCompare(right.className) ||
+          left.studentName.localeCompare(right.studentName),
+      );
+    },
+  });
+}

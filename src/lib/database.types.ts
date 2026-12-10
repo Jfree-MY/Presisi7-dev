@@ -760,6 +760,41 @@ export type Database = {
         Args: { p_academic_year_id: string; p_idempotency_key?: string }
         Returns: Json
       }
+      rpc_attendance_daily_report: {
+        Args: {
+          p_class_id?: string
+          p_date: string
+          p_limit?: number
+          p_offset?: number
+          p_search?: string
+        }
+        Returns: Json
+      }
+      rpc_attendance_monthly_report: {
+        Args: {
+          p_class_id?: string
+          p_limit?: number
+          p_month: string
+          p_offset?: number
+          p_search?: string
+        }
+        Returns: Json
+      }
+      rpc_attendance_student_recap: {
+        Args: {
+          p_class_id?: string
+          p_end_date: string
+          p_limit?: number
+          p_offset?: number
+          p_search?: string
+          p_start_date: string
+        }
+        Returns: Json
+      }
+      rpc_admin_purge_students: {
+        Args: { p_actor_id: string; p_user_ids: string[] }
+        Returns: Json
+      }
       rpc_bootstrap_admin: { Args: { p_full_name: string }; Returns: Json }
       rpc_bulk_issue_qr_tokens: {
         Args: {
@@ -832,6 +867,15 @@ export type Database = {
         }
         Returns: Json
       }
+      rpc_enroll_students: {
+        Args: {
+          p_academic_year_id: string
+          p_class_id: string
+          p_idempotency_key?: string
+          p_student_ids: string[]
+        }
+        Returns: Json
+      }
       rpc_generate_weekend_holidays: {
         Args: {
           p_academic_year_id: string
@@ -865,6 +909,16 @@ export type Database = {
         }
         Returns: Json
       }
+      rpc_list_attendance_requests: {
+        Args: {
+          p_limit?: number
+          p_offset?: number
+          p_request_type?: string
+          p_search?: string
+          p_status?: string
+        }
+        Returns: Json
+      }
       rpc_list_devices: { Args: { p_include_revoked?: boolean }; Returns: Json }
       rpc_list_qr_tokens: {
         Args: {
@@ -875,8 +929,16 @@ export type Database = {
         }
         Returns: Json
       }
+      rpc_list_master_accounts: {
+        Args: { p_search?: string }
+        Returns: Json
+      }
       rpc_list_staff: {
         Args: { p_roles?: Database["public"]["Enums"]["app_role"][] }
+        Returns: Json
+      }
+      rpc_list_student_accounts: {
+        Args: { p_class_id?: string; p_page?: number; p_page_size?: number; p_search?: string }
         Returns: Json
       }
       rpc_list_student_qr_status: {

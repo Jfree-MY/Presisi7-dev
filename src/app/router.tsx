@@ -4,12 +4,15 @@ import { LoginPage } from "../features/auth/login-page";
 import { AppShell } from "../components/layout/app-shell";
 import { SetupPage } from "../features/auth/setup-page";
 import { DashboardPage } from "../features/dashboard/dashboard-page";
-import { MasterDataPage } from "../features/master-data/master-data-page";
+import { AccountsPage } from "../features/accounts/accounts-page";
+import { AcademicYearPage, ClassesPage } from "../features/master-data/master-data-page";
 import { SchedulePage } from "../features/schedules/schedule-page";
 import { CalendarPage } from "../features/calendar/calendar-page";
 import { QrPage } from "../features/qr/qr-page";
 import { DevicePage } from "../features/devices/device-page";
 import { ScannerPage } from "../features/scanner/scanner-page";
+import { RequestsPage } from "../features/requests/requests-page";
+import { ReportsPage } from "../features/reports/reports-page";
 
 function RequireSession() {
   const { user, isLoading, isConfigured } = useAuth();
@@ -39,12 +42,17 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { path: "/dashboard", element: <DashboardPage /> },
-          { path: "/data-master", element: <MasterDataPage /> },
+          { path: "/akun", element: <AccountsPage /> },
+          { path: "/tahun-ajaran", element: <AcademicYearPage /> },
+          { path: "/kelas", element: <ClassesPage /> },
+          { path: "/data-master", element: <Navigate to="/kelas" replace /> },
           { path: "/jadwal", element: <SchedulePage /> },
           { path: "/kalender", element: <CalendarPage /> },
           { path: "/qr", element: <QrPage /> },
           { path: "/perangkat", element: <DevicePage /> },
           { path: "/scan", element: <ScannerPage /> },
+          { path: "/pengajuan", element: <RequestsPage /> },
+          { path: "/laporan", element: <ReportsPage /> },
         ],
       },
     ],
