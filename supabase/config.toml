@@ -41,5 +41,8 @@ verify_jwt = true
 [functions.admin-delete-accounts]
 verify_jwt = true
 
+[functions.admin-update-account]
+verify_jwt = true
+
 [functions.mark-daily-alpa]
 verify_jwt = false

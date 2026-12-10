@@ -79,8 +79,18 @@ export function ReviewDialog({ open, request, decision, onClose, onSaved }: Prop
       return unwrapRpc<{ applied_count: number; skipped_count: number }>(data);
     },
     onSuccess: async (result) => {
-      await queryClient.invalidateQueries({ queryKey: ["leave-requests"] });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["leave-requests"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard-trend"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard-pending-requests"] }),
+        queryClient.invalidateQueries({ queryKey: ["attendance-daily"] }),
+        queryClient.invalidateQueries({ queryKey: ["attendance-monthly"] }),
+        queryClient.invalidateQueries({ queryKey: ["attendance-summary"] }),
+        queryClient.invalidateQueries({ queryKey: ["attendance-recap"] }),
+        queryClient.invalidateQueries({ queryKey: ["portal-attendance"] }),
+        queryClient.invalidateQueries({ queryKey: ["portal-today"] }),
+      ]);
       if (decision === "approved") {
         const skipped = result.skipped_count > 0 ? `, ${result.skipped_count} tanggal dilewati` : "";
         onSaved(`${result.applied_count} tanggal kehadiran diperbarui${skipped}.`);
@@ -101,7 +111,7 @@ export function ReviewDialog({ open, request, decision, onClose, onSaved }: Prop
       title={decision === "approved" ? "Setujui pengajuan" : "Tolak pengajuan"}
       description={
         decision === "approved"
-          ? "Tanggal yang disetujui akan dicatat sebagai izin atau sakit. Kehadiran yang sudah tercatat tidak ditimpa."
+          ? "Tanggal yang disetujui akan dicatat sebagai izin atau sakit. Kehadiran hadir dapat ditimpa bila pengajuan dibuat pada jam sekolah pada tanggal yang sama."
           : "Pengajuan ditolak tanpa mengubah catatan kehadiran."
       }
     >

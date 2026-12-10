@@ -8,6 +8,8 @@ Status per 10 Desember 2026. Fokus fase ini: modul izin/sakit dan laporan kehadi
 | --- | --- | --- |
 | `0026_rpc_requests_and_reports.sql` | `rpc_list_attendance_requests`, `rpc_attendance_student_recap`, index inbox | applied |
 | `0027_rpc_daily_monthly_reports.sql` | `rpc_attendance_daily_report`, `rpc_attendance_monthly_report` (matriks hari 1..N) | applied |
+| `0036_student_request_today_only.sql` | Validasi pengajuan mandiri siswa hanya untuk tanggal hari ini | applied |
+| `0037_request_review_and_filters.sql` | Persetujuan menimpa hadir pada jam sekolah; filter kelas dan tanggal pengajuan admin | applied |
 
 Tidak ada migrasi lama yang diubah. `supabase db push --dry-run` bersih sampai `0026`.
 
@@ -23,8 +25,9 @@ Tidak ada migrasi lama yang diubah. `supabase db push --dry-run` bersih sampai `
 ### Izin & sakit (`/pengajuan`)
 
 - Daftar pengajuan dengan tab status (menunggu/disetujui/ditolak/semua), filter jenis, pencarian nama/NIS, pagination.
-- Pengajuan baru oleh admin/TU/wali kelas/siswa: pilih siswa, jenis, rentang tanggal, alasan ≥5 karakter, lampiran opsional (JPG/PNG/PDF ≤2 MB) ke bucket privat `leave-attachments`.
-- Review admin/TU: setujui (menulis kehadiran `izin`/`sakit`, melewati tanggal yang sudah tercatat) atau tolak dengan catatan.
+- Pengajuan baru oleh admin/TU/wali kelas/siswa: pilih siswa, jenis, rentang tanggal, alasan ≥5 karakter, lampiran opsional (JPG/PNG/PDF ≤2 MB) ke bucket privat `leave-attachments`. Pengajuan mandiri siswa dikunci ke tanggal hari ini menurut zona Asia/Jakarta; tanggal sebelum atau sesudah hari ini ditolak server. Admin/TU/wali kelas tetap dapat memakai rentang tanggal untuk pengajuan retrospektif.
+- Review admin/TU: setujui (menulis kehadiran `izin`/`sakit`, melewati tanggal yang sudah tercatat) atau tolak dengan catatan. Jika siswa sudah tercatat `hadir` atau `terlambat` dan pengajuan dibuat pada jam sekolah yang sama (antara jam masuk dan jam pulang), persetujuan menimpa status menjadi `izin`/`sakit` dan menghapus jam masuk/pulang.
+- Admin memiliki filter tambahan pada riwayat pengajuan: kelas, tanggal mulai, dan tanggal selesai. Rentang tanggal memakai irisan tanggal pengajuan dan maksimal 366 hari.
 - Lampiran dibuka lewat signed URL 10 menit; path hanya dikirim ke admin/TU.
 - NIS dimasking untuk role di luar admin/TU.
 - Kartu ringkasan pengajuan menunggu review di dashboard admin/TU.
@@ -55,6 +58,12 @@ Tidak ada migrasi lama yang diubah. `supabase db push --dry-run` bersih sampai `
 - Uji browser (Playwright, Chrome): tab Harian menampilkan 11 siswa + status, tab Bulanan menampilkan 31 kolom tanggal, ekspor harian `presensi-harian-YYYY-MM-DD.xlsx`/`.pdf` dan bulanan `presensi-bulanan-YYYY-MM.xlsx`/`.pdf` terunduh dan valid (PDF dibuka sebagai `%PDF`, 1 halaman harian dan 2 halaman bulanan); XML di dalam .xlsx memuat alignment tengah, font tebal judul/header, isian header, merge baris judul/keterangan, dan pengaturan cetak; penanda libur merah terverifikasi pada kolom tanggal hasil ekspor; 0 console error, 0 response gagal.
 - Uji browser dashboard: grafik tren tampil dengan data nyata, toggle 7/14/30 hari mengubah judul dan status `aria-pressed`, tooltip menampilkan rincian tanggal, lebar halaman tidak meluap di desktop (1280 px) maupun mobile (390 px), 0 console error.
 - Unit test `trend.test.ts` lulus untuk agregasi status per tanggal, hari tanpa catatan, formula `hadir_plus_terlambat` vs `hadir_only`, dan rata-rata tertimbang.
+- Uji browser: dialog pengajuan siswa tidak memiliki input tanggal, menampilkan tanggal hari ini, dan pengajuan berhasil dibuat. Dialog pengajuan staf tetap memiliki input tanggal mulai dan selesai.
+- Uji RPC: pengajuan siswa untuk kemarin, besok, atau rentang yang melewati hari ini ditolak dengan pesan **Pengajuan siswa hanya dapat dibuat untuk tanggal hari ini (10-12-2026)**.
+- Uji RPC: siswa dengan status `hadir` dan pengajuan dibuat pada jam sekolah berhasil diubah menjadi `izin` saat disetujui; pengajuan yang dibuat di luar jam sekolah tetap dilewati dan status `hadir` tidak berubah.
+- Uji browser: filter kelas dan rentang tanggal pengajuan hanya tampil untuk Admin, memfilter daftar dengan benar, dan tombol **Reset filter** mengembalikan seluruh riwayat.
+- Uji browser: login Admin masuk ke `/dashboard`, login siswa masuk ke `/portal`, dan pergantian akun Admin ke siswa lalu kembali ke Admin tidak menyisakan menu atau data akun sebelumnya.
+- Seluruh data pengajuan lama dihapus sebelum perubahan review dan filter diterapkan; tabel `attendance_requests` kembali kosong.
 - Fixture uji (pengajuan, attendance, audit, idempotency) sudah dibersihkan; data operasional tidak berubah.
 
 ## Catatan implementasi
@@ -70,7 +79,6 @@ Tidak ada migrasi lama yang diubah. `supabase db push --dry-run` bersih sampai `
 
 ## Sisa pekerjaan
 
-1. Portal siswa: riwayat kehadiran pribadi + pengajuan izin/sakit mandiri. Akun siswa sudah dapat dibuat di `/akun`; UI portal belum tersedia.
-2. Notifikasi (email/WA) untuk pengajuan baru dan alpa yang terbentuk.
-3. Optimasi bundle: lazy-load route berat (xlsx/jspdf/html5-qrcode/recharts) untuk menurunkan chunk utama.
-4. Manual: aktifkan leaked password protection, ganti password admin sementara, deploy Cloudflare Pages + set Site URL/Redirect URLs.
+1. Notifikasi (email/WA) untuk pengajuan baru dan alpa yang terbentuk.
+2. Optimasi bundle: lazy-load route berat (xlsx/jspdf/html5-qrcode/recharts) untuk menurunkan chunk utama.
+3. Manual: aktifkan leaked password protection, ganti password admin sementara, deploy Cloudflare Pages + set Site URL/Redirect URLs.

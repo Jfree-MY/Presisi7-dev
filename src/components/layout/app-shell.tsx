@@ -8,6 +8,7 @@ import {
   CalendarRange,
   ClipboardCheck,
   GraduationCap,
+  History,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -30,22 +31,34 @@ const roleLabels: Record<AppRole, string> = {
   siswa: "Siswa",
 };
 
-const navItems = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/akun", label: "Akun", icon: KeyRound },
-  { to: "/scan", label: "Scanner", icon: ScanLine },
-  { to: "/pengajuan", label: "Pengajuan", icon: ClipboardCheck },
-  { to: "/tahun-ajaran", label: "Tahun ajaran", icon: CalendarRange },
-  { to: "/kelas", label: "Kelas", icon: GraduationCap },
-  { to: "/jadwal", label: "Jadwal", icon: CalendarClock },
-  { to: "/kalender", label: "Kalender", icon: CalendarDays },
-  { to: "/qr", label: "QR siswa", icon: QrCode },
-  { to: "/perangkat", label: "Perangkat", icon: MonitorSmartphone },
-  { to: "/laporan", label: "Laporan", icon: BarChart3 },
+type NavItem = {
+  to: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  roles: AppRole[];
+};
+
+const allStaff: AppRole[] = ["admin", "kepala_sekolah", "petugas_tu", "petugas_piket"];
+
+const navItems: NavItem[] = [
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: [...allStaff, "wali_kelas"] },
+  { to: "/portal", label: "Portal saya", icon: GraduationCap, roles: ["siswa"] },
+  { to: "/akun", label: "Akun", icon: KeyRound, roles: ["admin"] },
+  { to: "/scan", label: "Scanner", icon: ScanLine, roles: ["admin", "petugas_tu", "petugas_piket"] },
+  { to: "/pengajuan", label: "Pengajuan", icon: ClipboardCheck, roles: ["admin", "petugas_tu", "wali_kelas", "siswa"] },
+  { to: "/tahun-ajaran", label: "Tahun ajaran", icon: CalendarRange, roles: ["admin", "petugas_tu"] },
+  { to: "/kelas", label: "Kelas", icon: GraduationCap, roles: ["admin", "petugas_tu"] },
+  { to: "/jadwal", label: "Jadwal", icon: CalendarClock, roles: ["admin", "petugas_tu"] },
+  { to: "/kalender", label: "Kalender", icon: CalendarDays, roles: ["admin", "petugas_tu"] },
+  { to: "/qr", label: "QR siswa", icon: QrCode, roles: ["admin", "petugas_tu"] },
+  { to: "/perangkat", label: "Perangkat", icon: MonitorSmartphone, roles: ["admin", "petugas_tu"] },
+  { to: "/laporan", label: "Laporan", icon: BarChart3, roles: ["admin", "kepala_sekolah", "petugas_tu", "wali_kelas"] },
+  { to: "/audit", label: "Audit", icon: History, roles: ["admin", "petugas_tu"] },
 ];
 
 const breadcrumbLabels: Record<string, string> = {
   "/dashboard": "Dashboard",
+  "/portal": "Portal saya",
   "/akun": "Akun",
   "/scan": "Scanner",
   "/pengajuan": "Pengajuan",
@@ -56,6 +69,7 @@ const breadcrumbLabels: Record<string, string> = {
   "/qr": "QR siswa",
   "/perangkat": "Perangkat",
   "/laporan": "Laporan",
+  "/audit": "Audit",
 };
 
 type Me = {
@@ -111,6 +125,9 @@ export function AppShell() {
   const initial = displayName.trim().charAt(0).toUpperCase() || "P";
   const roleLabel = me?.role ? roleLabels[me.role] : "Memuat role";
   const currentLabel = breadcrumbLabels[location.pathname] ?? "Workspace";
+  const visibleNav = me?.role
+    ? navItems.filter((item) => item.roles.includes(me.role as AppRole))
+    : navItems.filter((item) => item.to === "/dashboard");
 
   return (
     <div className="app-shell">
@@ -140,7 +157,7 @@ export function AppShell() {
           </button>
         </div>
         <nav className="rail-nav">
-          {navItems.map((item) => {
+          {visibleNav.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink

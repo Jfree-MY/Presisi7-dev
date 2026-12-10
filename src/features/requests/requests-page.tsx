@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  CalendarRange,
   CheckCircle2,
   ClipboardList,
   Clock3,
@@ -12,7 +13,7 @@ import {
 import { getSupabase } from "../../lib/supabase";
 import { useAuth } from "../../app/auth-provider";
 import type { AppRole } from "../master-data/queries";
-import { useLeaveRequests, type LeaveRequestRow, type LeaveRequestStatus, type LeaveRequestType } from "./queries";
+import { useLeaveRequests, useRequestClasses, type LeaveRequestRow, type LeaveRequestStatus, type LeaveRequestType } from "./queries";
 import { RequestDialog } from "./request-dialog";
 import { ReviewDialog, type ReviewDecision } from "./review-dialog";
 
@@ -76,6 +77,9 @@ export function RequestsPage() {
   const [requestType, setRequestType] = useState<LeaveRequestType | "all">("all");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [classFilter, setClassFilter] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
   const [message, setMessage] = useState<string | null>(null);
   const [submitOpen, setSubmitOpen] = useState(false);
@@ -96,14 +100,28 @@ export function RequestsPage() {
   const canReview = role === "admin" || role === "petugas_tu";
   const canSubmit = canReview || role === "wali_kelas" || role === "siswa";
   const isAllowed = canSubmit;
+  const isAdmin = role === "admin";
+  const classesQuery = useRequestClasses(isAdmin);
+  const dateFilterInvalid =
+    Boolean(dateFrom || dateTo) && (!dateFrom || !dateTo || dateTo < dateFrom);
 
-  const requestsQuery = useLeaveRequests({
-    status,
-    requestType,
-    search: debouncedSearch,
-    page,
-    pageSize: PAGE_SIZE,
-  });
+  useEffect(() => {
+    setPage(1);
+  }, [classFilter, dateFrom, dateTo]);
+
+  const requestsQuery = useLeaveRequests(
+    {
+      status,
+      requestType,
+      search: debouncedSearch,
+      classId: isAdmin ? classFilter : "",
+      startDate: isAdmin ? dateFrom : "",
+      endDate: isAdmin ? dateTo : "",
+      page,
+      pageSize: PAGE_SIZE,
+    },
+    !dateFilterInvalid,
+  );
 
   if (roleQuery.isLoading) {
     return (
@@ -203,7 +221,74 @@ export function RequestsPage() {
           </div>
         </div>
 
-        {requestsQuery.isLoading ? (
+        {isAdmin ? (
+          <div className="request-admin-filters">
+            <div className="form-field">
+              <label className="field-label" htmlFor="request-class-filter">Kelas</label>
+              <select
+                id="request-class-filter"
+                value={classFilter}
+                onChange={(event) => setClassFilter(event.target.value)}
+                disabled={classesQuery.isLoading}
+              >
+                <option value="">Semua kelas</option>
+                {(classesQuery.data ?? []).map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}{item.academicYearName ? ` · ${item.academicYearName}` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="form-field">
+              <label className="field-label" htmlFor="request-date-from">Dari tanggal</label>
+              <input
+                id="request-date-from"
+                type="date"
+                value={dateFrom}
+                max={dateTo || undefined}
+                onChange={(event) => setDateFrom(event.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label className="field-label" htmlFor="request-date-to">Sampai tanggal</label>
+              <input
+                id="request-date-to"
+                type="date"
+                value={dateTo}
+                min={dateFrom || undefined}
+                onChange={(event) => setDateTo(event.target.value)}
+              />
+            </div>
+            {classFilter || dateFrom || dateTo ? (
+              <button
+                type="button"
+                className="button-quiet button-compact"
+                onClick={() => {
+                  setClassFilter("");
+                  setDateFrom("");
+                  setDateTo("");
+                }}
+              >
+                Reset filter
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {isAdmin && dateFilterInvalid ? (
+          <p className="alert-warning request-filter-warning" role="alert">
+            <CalendarRange size={15} aria-hidden="true" />
+            Lengkapi tanggal mulai dan selesai. Tanggal selesai tidak boleh sebelum tanggal mulai.
+          </p>
+        ) : null}
+
+        {dateFilterInvalid ? (
+          <div className="empty-panel empty-panel-compact">
+            <CalendarRange size={24} aria-hidden="true" />
+            <h3>Filter tanggal belum lengkap</h3>
+            <p className="muted">Isi kedua tanggal, lalu riwayat pengajuan akan dimuat.</p>
+          </div>
+        ) : requestsQuery.isLoading ? (
           <p className="loading-block">Memuat pengajuan...</p>
         ) : requestsQuery.isError ? (
           <div className="inline-error" role="alert">
@@ -314,6 +399,7 @@ export function RequestsPage() {
       <RequestDialog
         open={submitOpen}
         onClose={() => setSubmitOpen(false)}
+        todayOnly={role === "siswa"}
         onSaved={(saved) => {
           setMessage(saved);
           setStatus("pending");

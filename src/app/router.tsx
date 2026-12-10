@@ -12,7 +12,9 @@ import { QrPage } from "../features/qr/qr-page";
 import { DevicePage } from "../features/devices/device-page";
 import { ScannerPage } from "../features/scanner/scanner-page";
 import { RequestsPage } from "../features/requests/requests-page";
+import { PortalPage } from "../features/portal/portal-page";
 import { ReportsPage } from "../features/reports/reports-page";
+import { AuditPage } from "../features/audit/audit-page";
 
 function RequireSession() {
   const { user, isLoading, isConfigured } = useAuth();
@@ -42,6 +44,7 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { path: "/dashboard", element: <DashboardPage /> },
+          { path: "/portal", element: <PortalPage /> },
           { path: "/akun", element: <AccountsPage /> },
           { path: "/tahun-ajaran", element: <AcademicYearPage /> },
           { path: "/kelas", element: <ClassesPage /> },
@@ -53,6 +56,7 @@ export const router = createBrowserRouter([
           { path: "/scan", element: <ScannerPage /> },
           { path: "/pengajuan", element: <RequestsPage /> },
           { path: "/laporan", element: <ReportsPage /> },
+          { path: "/audit", element: <AuditPage /> },
         ],
       },
     ],

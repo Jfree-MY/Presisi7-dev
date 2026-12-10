@@ -29,6 +29,9 @@ export type LeaveRequestFilters = {
   status: LeaveRequestStatus | "all";
   requestType: LeaveRequestType | "all";
   search: string;
+  classId: string;
+  startDate: string;
+  endDate: string;
   page: number;
   pageSize: number;
 };
@@ -40,26 +43,64 @@ export type LeaveStudent = {
   nis: string;
 };
 
-export function useLeaveRequests(filters: LeaveRequestFilters) {
+export function useLeaveRequests(filters: LeaveRequestFilters, enabled = true) {
   return useQuery({
     queryKey: [
       "leave-requests",
       filters.status,
       filters.requestType,
       filters.search,
+      filters.classId,
+      filters.startDate,
+      filters.endDate,
       filters.page,
       filters.pageSize,
     ],
+    enabled,
     queryFn: async () => {
       const { data, error } = await getSupabase().rpc("rpc_list_attendance_requests", {
         p_status: filters.status,
         p_request_type: filters.requestType,
         ...(filters.search.trim() ? { p_search: filters.search.trim() } : {}),
+        ...(filters.classId ? { p_class_id: filters.classId } : {}),
+        ...(filters.startDate && filters.endDate
+          ? { p_start_date: filters.startDate, p_end_date: filters.endDate }
+          : {}),
         p_limit: filters.pageSize,
         p_offset: (filters.page - 1) * filters.pageSize,
       });
       if (error) throw error;
       return unwrapRpc<{ requests: LeaveRequestRow[]; total: number }>(data);
+    },
+  });
+}
+
+export type RequestClassOption = {
+  id: string;
+  name: string;
+  academicYearName: string | null;
+};
+
+export function useRequestClasses(enabled: boolean) {
+  return useQuery({
+    queryKey: ["request-classes"],
+    enabled,
+    queryFn: async (): Promise<RequestClassOption[]> => {
+      const { data, error } = await getSupabase()
+        .from("classes")
+        .select("id,name,academic_years(name)")
+        .order("name");
+      if (error) throw error;
+      const rows = (data ?? []) as unknown as Array<{
+        id: string;
+        name: string;
+        academic_years: { name: string } | null;
+      }>;
+      return rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        academicYearName: row.academic_years?.name ?? null,
+      }));
     },
   });
 }

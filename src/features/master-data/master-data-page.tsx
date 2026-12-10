@@ -7,6 +7,7 @@ import {
   CalendarDays,
   GraduationCap,
   LockKeyhole,
+  Pencil,
   Plus,
   RefreshCw,
   Trash2,
@@ -15,11 +16,12 @@ import {
 } from "lucide-react";
 import { getSupabase } from "../../lib/supabase";
 import { unwrapRpc } from "../../lib/rpc";
-import { useMasterData } from "./queries";
+import { useMasterData, type ClassRow } from "./queries";
 import { AcademicYearDialog } from "./academic-year-dialog";
 import { ClassDialog } from "./class-dialog";
 import { ClassGroupImportDialog } from "./class-group-import-dialog";
 import { ClassMembersDialog } from "./class-members-dialog";
+import { ClassEditDialog } from "./class-edit-dialog";
 import { DeleteDialog } from "./delete-dialog";
 
 const dateFormatter = new Intl.DateTimeFormat("id-ID", {
@@ -40,6 +42,8 @@ export function MasterDataPage({ view }: { view: MasterDataView }) {
   const [yearDialogOpen, setYearDialogOpen] = useState(false);
   const [classDialogOpen, setClassDialogOpen] = useState(false);
   const [groupImportOpen, setGroupImportOpen] = useState(false);
+  const [groupImportClassId, setGroupImportClassId] = useState<string | null>(null);
+  const [editClass, setEditClass] = useState<ClassRow | null>(null);
   const [membersClass, setMembersClass] = useState<{ id: string; name: string } | null>(null);
   const [deleteClassTarget, setDeleteClassTarget] = useState<{ id: string; name: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -104,6 +108,26 @@ export function MasterDataPage({ view }: { view: MasterDataView }) {
       queryClient.invalidateQueries({ queryKey: ["enrollments"] }),
       queryClient.invalidateQueries({ queryKey: ["classes"] }),
       queryClient.invalidateQueries({ queryKey: ["class-members"] }),
+    ]);
+  };
+
+  const handleMembersChanged = async (message: string) => {
+    setActionError(null);
+    setNotice(message);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["students"] }),
+      queryClient.invalidateQueries({ queryKey: ["enrollments"] }),
+      queryClient.invalidateQueries({ queryKey: ["classes"] }),
+      queryClient.invalidateQueries({ queryKey: ["class-members"] }),
+    ]);
+  };
+
+  const handleClassUpdated = async (message: string) => {
+    setActionError(null);
+    setNotice(message);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["classes"] }),
+      queryClient.invalidateQueries({ queryKey: ["enrollments"] }),
     ]);
   };
 
@@ -321,6 +345,14 @@ export function MasterDataPage({ view }: { view: MasterDataView }) {
                         </button>
                         <button
                           type="button"
+                          className="icon-button"
+                          aria-label={`Ubah kelas ${item.name}`}
+                          onClick={() => setEditClass(item)}
+                        >
+                          <Pencil size={15} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
                           className="icon-button danger-icon"
                           aria-label={`Hapus kelas ${item.name}`}
                           onClick={() => setDeleteClassTarget({ id: item.id, name: item.name })}
@@ -351,14 +383,19 @@ export function MasterDataPage({ view }: { view: MasterDataView }) {
           activeYearId={activeYear.id}
           activeYearName={activeYear.name}
           staff={data.staff}
+          classes={data.classes}
         />
       ) : null}
       {activeYear ? (
         <ClassGroupImportDialog
           open={groupImportOpen}
-          onClose={() => setGroupImportOpen(false)}
+          onClose={() => {
+            setGroupImportOpen(false);
+            setGroupImportClassId(null);
+          }}
           classes={data.classes}
           activeYearId={activeYear.id}
+          defaultClassId={groupImportClassId ?? undefined}
           onImported={(message) => void handleGroupImported(message)}
         />
       ) : null}
@@ -369,8 +406,23 @@ export function MasterDataPage({ view }: { view: MasterDataView }) {
           classId={membersClass?.id ?? null}
           className={membersClass?.name ?? ""}
           academicYearId={activeYear.id}
+          onAddMembers={() => {
+            if (!membersClass) return;
+            setGroupImportClassId(membersClass.id);
+            setMembersClass(null);
+            setGroupImportOpen(true);
+          }}
+          onMembersChanged={(message) => void handleMembersChanged(message)}
         />
       ) : null}
+      <ClassEditDialog
+        open={editClass !== null}
+        classRow={editClass}
+        staff={data.staff}
+        classes={data.classes}
+        onClose={() => setEditClass(null)}
+        onSaved={(message) => void handleClassUpdated(message)}
+      />
       <DeleteDialog
         open={deleteClassTarget !== null}
         onClose={() => setDeleteClassTarget(null)}

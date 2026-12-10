@@ -36,7 +36,10 @@ export function LoginPage() {
         password: values.password,
       });
       if (error) setServerError("Identitas atau kata sandi tidak valid.");
-      else navigate("/dashboard", { replace: true });
+      else {
+        const { data: role } = await supabase.rpc("get_my_role");
+        navigate(role === "siswa" ? "/portal" : "/dashboard", { replace: true });
+      }
     } catch {
       setServerError("Tidak dapat menghubungi layanan autentikasi. Coba kembali.");
     } finally {

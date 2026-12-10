@@ -35,6 +35,11 @@ Role lama dinormalisasi oleh migrasi `0028_account_model.sql`: `kepala_sekolah` 
 - Tombol aksi massal pada akun master dan akun siswa tersusun 2x2 di tampilan mobile agar mudah ditekan.
 - Akun siswa memiliki filter kelas, pilihan data tampil 25/50/100, dan kolom pencarian NIS/nama yang lebih lebar.
 - Admin dapat **menghapus akun** master dan siswa secara massal lewat checkbox lalu tombol **Hapus terpilih**. Untuk akun siswa, data siswa, kartu QR, enrollment, kehadiran, dan pengajuan terkait ikut dihapus permanen.
+- Admin dapat **mengubah nama dan email** akun master, serta **mengubah NIS dan nama** akun siswa. Alias login siswa otomatis mengikuti NIS baru.
+- Admin dapat **mengubah nama kelas dan wali kelas** lewat tombol edit pada daftar kelas.
+- Pada dialog anggota kelas tersedia aksi **Impor grup**, **Keluarkan siswa**, dan pencarian NIS manual. Ketik NIS pada kolom **Tambah siswa lewat NIS**, lalu tekan **Tambah** pada hasil yang cocok. Siswa yang sudah ada di kelas ditandai **Sudah di kelas**. Siswa yang sudah terdaftar di kelas lain ditandai **Sudah di kelas lain** dan tidak dapat ditambahkan; keluarkan dulu dari kelas asalnya. Siswa yang dikeluarkan akan tampil dengan kelas **Belum ditetapkan** di halaman Akun.
+- Satu siswa hanya boleh memiliki satu kelas aktif. RPC `rpc_enroll_students` menolak perpindahan kelas langsung dan mengembalikan alasan berisi nama kelas asal.
+- Satu wali kelas hanya boleh terdata pada satu kelas per tahun ajaran. Form tambah dan ubah kelas menyembunyikan wali kelas yang sudah dipakai, dan RPC `rpc_create_class` serta `rpc_update_class` menolak penugasan ganda dengan pesan yang menyebutkan kelas asal. Migrasi `0035_class_integrity_rules.sql` menambahkan indeks unik `classes_homeroom_unique_idx`.
 - Halaman Data master dipecah menjadi **Tahun ajaran** (`/tahun-ajaran`) dan **Kelas** (`/kelas`). Halaman Kelas hanya untuk tambah kelas, impor anggota grup, dan melihat anggota kelas. Tambah, hapus, aktif, dan nonaktif siswa hanya dilakukan dari halaman Akun.
 - Impor akun memakai beberapa permintaan paralel dengan batas konkurensi, sehingga impor master dan siswa lebih cepat.
 - Akun guru tetap tersedia di daftar wali kelas untuk dipilih saat membuat kelas. Pembuatan akun dipusatkan di `/akun`.
@@ -47,11 +52,18 @@ Role lama dinormalisasi oleh migrasi `0028_account_model.sql`: `kepala_sekolah` 
 - Edge Function `admin-create-user` dan `admin-create-student-accounts` berhasil dideploy.
 - Uji browser: membuat akun master baru, kredensial tampil sekali, impor akun master, membuat akun siswa, impor akun siswa, dan login siswa memakai NIS + password berhasil.
 - Uji browser: reset password master dan siswa menampilkan password sementara baru; nonaktifkan mengubah status menjadi Nonaktif dalam waktu kurang dari 1 detik; aktifkan kembali mengembalikan status Aktif.
+- Uji browser: mengubah nama dan email akun master berhasil; mengubah NIS dan nama akun siswa berhasil dan alias login mengikuti NIS baru.
+- Uji browser: mengubah nama kelas dan wali kelas berhasil.
+- Uji browser: tambah anggota lewat dialog Anggota membuka impor grup dengan kelas terpilih; mengeluarkan siswa menghapus enrollment dan kelas pada akun siswa menjadi **Belum ditetapkan**.
+- Uji browser: pencarian NIS manual di dialog Anggota menemukan siswa dan menampilkan kelas asal. Siswa yang sudah terdaftar di kelas lain ditandai **Sudah di kelas lain** dengan tombol nonaktif, sehingga tidak dapat dipindahkan tanpa dikeluarkan lebih dulu. NIS yang tidak ada menampilkan pesan tidak ditemukan. Dialog tetap tanpa overflow di mobile 390 px.
+- Uji RPC: `rpc_enroll_students` menolak siswa yang sudah punya kelas aktif dengan alasan **Siswa sudah terdaftar di kelas XI TKJ 1** dan enrollment siswa tidak berubah.
+- Uji RPC: `rpc_create_class` dan `rpc_update_class` menolak wali kelas yang sudah dipakai kelas lain dengan pesan yang menyebut kelas asal; tidak ada kelas baru yang terbentuk.
+- Uji browser: pilihan wali kelas pada tambah kelas dan ubah kelas lain tidak memuat wali kelas yang sudah terdata; kelas yang memakai wali tersebut tetap menampilkan namanya saat diedit.
 - Uji browser: aksi massal reset password, nonaktifkan, aktifkan, dan hapus berhasil untuk beberapa akun master sekaligus dan untuk akun siswa.
 - Uji browser: filter tipe akun master, filter kelas siswa, pilihan data tampil 25/50/100, dan pencarian NIS/nama berfungsi.
 - Uji browser: penghapusan massal lewat checkbox menghapus akun master dan akun siswa. Akun siswa yang memiliki kartu QR ikut menghapus data siswa dan token QR tanpa terblokir.
 - Uji browser: halaman `/tahun-ajaran` hanya menampilkan pengelolaan tahun ajaran, halaman `/kelas` hanya menampilkan kelas, tombol **Impor grup**, dan dialog **Anggota** tanpa kontrol tambah/hapus/aktif/nonaktif siswa. Rute lama `/data-master` dialihkan ke `/kelas`.
-- Uji browser: menghapus akun siswa yang memiliki enrollment, kartu QR, absensi, dan event kehadiran menghapus seluruh data terkait dari database. Data siswa tersisa tetap 8.
+- Uji browser: menghapus akun siswa yang memiliki enrollment, kartu QR, absensi, dan event kehadiran menghapus seluruh data terkait dari database. Data siswa lain tidak berubah.
 - Uji browser: impor 3 akun master selesai sekitar 2 detik dengan 3 kredensial tampil benar.
 - Uji browser: **Impor grup** memasukkan 1 siswa ke kelas dari daftar NIS dan melaporkan 1 NIS yang tidak ditemukan.
 - Body halaman terkunci saat dialog impor terbuka, sehingga halaman di belakang popup tidak ikut bergeser.
@@ -60,7 +72,4 @@ Role lama dinormalisasi oleh migrasi `0028_account_model.sql`: `kepala_sekolah` 
 
 ## Sisa pekerjaan akun
 
-1. Ganti password mandiri untuk akun siswa setelah login pertama.
-2. UI portal siswa (riwayat kehadiran dan pengajuan mandiri).
-3. Enrollment per siswa dengan tanggal efektif ketika siswa pindah kelas di tengah tahun ajaran.
-4. Riwayat aksi akun (reset password, aktivasi, nonaktivasi) di layar audit.
+1. Notifikasi hasil review pengajuan dan alpa yang terbentuk.

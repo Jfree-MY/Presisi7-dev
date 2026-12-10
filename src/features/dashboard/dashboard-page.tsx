@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import {
   AlertTriangle,
   CalendarDays,
@@ -122,6 +122,10 @@ export function DashboardPage() {
     );
   }
 
+  if (role === "siswa") {
+    return <Navigate to="/portal" replace />;
+  }
+
   return (
     <section className="page-content dashboard-page">
       <header className="page-heading">
@@ -132,15 +136,7 @@ export function DashboardPage() {
         </div>
       </header>
 
-      {role === "siswa" ? (
-        <div className="panel empty-panel">
-          <ClipboardList size={26} aria-hidden="true" />
-          <h2>Portal siswa belum tersedia</h2>
-          <p className="muted">
-            Riwayat kehadiran dan pengajuan izin untuk siswa akan dibuka pada fase portal. Fitur ini belum aktif.
-          </p>
-        </div>
-      ) : role === "petugas_piket" ? (
+      {role === "petugas_piket" ? (
         <div className="panel empty-panel">
           <ScanLine size={26} aria-hidden="true" />
           <h2>Mulai dari halaman scanner</h2>

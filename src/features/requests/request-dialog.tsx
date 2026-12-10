@@ -33,6 +33,12 @@ type Props = {
   open: boolean;
   onClose: () => void;
   onSaved: (message: string) => void;
+  todayOnly?: boolean;
+  fixedStudent?: {
+    studentId: string;
+    studentName: string;
+    className: string;
+  };
 };
 
 function todayJakarta(): string {
@@ -44,10 +50,21 @@ function todayJakarta(): string {
   }).format(new Date());
 }
 
-export function RequestDialog({ open, onClose, onSaved }: Props) {
+function formatDateLabel(value: string): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${value}T00:00:00Z`));
+}
+
+export function RequestDialog({ open, onClose, onSaved, todayOnly, fixedStudent }: Props) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const studentsQuery = useLeaveStudents(open);
+  const restrictToToday = Boolean(todayOnly) || Boolean(fixedStudent);
+  const studentsQuery = useLeaveStudents(open && !fixedStudent);
   const [serverError, setServerError] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -72,20 +89,20 @@ export function RequestDialog({ open, onClose, onSaved }: Props) {
     setFile(null);
     setFileError(null);
     reset({
-      student_id: "",
+      student_id: fixedStudent?.studentId ?? "",
       request_type: "izin",
       start_date: todayJakarta(),
       end_date: todayJakarta(),
       reason: "",
     });
-  }, [open, reset]);
+  }, [open, reset, fixedStudent?.studentId]);
 
   useEffect(() => {
-    if (!open || selectedStudentId || students.length === 0) return;
+    if (!open || fixedStudent || selectedStudentId || students.length === 0) return;
     if (students.length === 1) {
       setValue("student_id", students[0]?.studentId ?? "");
     }
-  }, [open, selectedStudentId, students, setValue]);
+  }, [open, fixedStudent, selectedStudentId, students, setValue]);
 
   const mutation = useMutation({
     mutationFn: async (values: Values) => {
@@ -129,7 +146,11 @@ export function RequestDialog({ open, onClose, onSaved }: Props) {
       open={open}
       onClose={onClose}
       title="Ajukan izin atau sakit"
-      description="Pengajuan akan menunggu review admin/TU. Rentang tanggal tidak boleh bertumpang tindih dengan pengajuan lain yang masih aktif."
+      description={
+        restrictToToday
+          ? "Pengajuan siswa hanya untuk tanggal hari ini. Ajukan pada hari kejadian agar langsung tercatat pada tanggal aktif."
+          : "Pengajuan akan menunggu review admin/TU. Rentang tanggal tidak boleh bertumpang tindih dengan pengajuan lain yang masih aktif."
+      }
     >
       <form
         className="form-grid"
@@ -139,24 +160,32 @@ export function RequestDialog({ open, onClose, onSaved }: Props) {
         })}
       >
         <div className="form-field form-field-full">
-          <label className="field-label" htmlFor="request-student">Siswa</label>
-          <select
-            id="request-student"
-            {...register("student_id")}
-            disabled={studentsQuery.isLoading}
-            aria-invalid={Boolean(errors.student_id)}
-          >
-            <option value="">{studentsQuery.isLoading ? "Memuat siswa..." : "Pilih siswa"}</option>
-            {students.map((student) => (
-              <option key={student.studentId} value={student.studentId}>
-                {student.studentName} — {student.className}
-              </option>
-            ))}
-          </select>
-          {errors.student_id ? <span className="field-error">{errors.student_id.message}</span> : null}
-          {studentsQuery.isError ? (
-            <span className="field-error">Daftar siswa gagal dimuat.</span>
-          ) : null}
+          <span className="field-label">Siswa</span>
+          {fixedStudent ? (
+            <p className="fixed-value">
+              {fixedStudent.studentName} · {fixedStudent.className}
+            </p>
+          ) : (
+            <>
+              <select
+                id="request-student"
+                {...register("student_id")}
+                disabled={studentsQuery.isLoading}
+                aria-invalid={Boolean(errors.student_id)}
+              >
+                <option value="">{studentsQuery.isLoading ? "Memuat siswa..." : "Pilih siswa"}</option>
+                {students.map((student) => (
+                  <option key={student.studentId} value={student.studentId}>
+                    {student.studentName} — {student.className}
+                  </option>
+                ))}
+              </select>
+              {errors.student_id ? <span className="field-error">{errors.student_id.message}</span> : null}
+              {studentsQuery.isError ? (
+                <span className="field-error">Daftar siswa gagal dimuat.</span>
+              ) : null}
+            </>
+          )}
         </div>
 
         <div className="form-field">
@@ -167,17 +196,27 @@ export function RequestDialog({ open, onClose, onSaved }: Props) {
           </select>
         </div>
 
-        <div className="form-field">
-          <label className="field-label" htmlFor="request-start">Tanggal mulai</label>
-          <input id="request-start" type="date" {...register("start_date")} aria-invalid={Boolean(errors.start_date)} />
-          {errors.start_date ? <span className="field-error">{errors.start_date.message}</span> : null}
-        </div>
+        {restrictToToday ? (
+          <div className="form-field form-field-full">
+            <span className="field-label">Tanggal pengajuan</span>
+            <p className="fixed-value">{formatDateLabel(todayJakarta())}</p>
+            <span className="field-hint">Pengajuan siswa hanya dapat dibuat untuk tanggal hari ini.</span>
+          </div>
+        ) : (
+          <>
+            <div className="form-field">
+              <label className="field-label" htmlFor="request-start">Tanggal mulai</label>
+              <input id="request-start" type="date" {...register("start_date")} aria-invalid={Boolean(errors.start_date)} />
+              {errors.start_date ? <span className="field-error">{errors.start_date.message}</span> : null}
+            </div>
 
-        <div className="form-field">
-          <label className="field-label" htmlFor="request-end">Tanggal selesai</label>
-          <input id="request-end" type="date" {...register("end_date")} aria-invalid={Boolean(errors.end_date)} />
-          {errors.end_date ? <span className="field-error">{errors.end_date.message}</span> : null}
-        </div>
+            <div className="form-field">
+              <label className="field-label" htmlFor="request-end">Tanggal selesai</label>
+              <input id="request-end" type="date" {...register("end_date")} aria-invalid={Boolean(errors.end_date)} />
+              {errors.end_date ? <span className="field-error">{errors.end_date.message}</span> : null}
+            </div>
+          </>
+        )}
 
         <div className="form-field">
           <label className="field-label" htmlFor="request-attachment">Lampiran (opsional)</label>

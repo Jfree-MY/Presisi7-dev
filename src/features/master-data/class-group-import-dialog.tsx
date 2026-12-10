@@ -12,6 +12,7 @@ type Props = {
   onClose: () => void;
   classes: ClassRow[];
   activeYearId: string;
+  defaultClassId?: string | undefined;
   onImported: (message: string, missing: string[]) => void;
 };
 
@@ -24,6 +25,7 @@ export function ClassGroupImportDialog({
   onClose,
   classes,
   activeYearId,
+  defaultClassId,
   onImported,
 }: Props) {
   const [classId, setClassId] = useState("");
@@ -35,14 +37,14 @@ export function ClassGroupImportDialog({
 
   useEffect(() => {
     if (open) {
-      setClassId(classes[0]?.id ?? "");
+      setClassId(defaultClassId ?? classes[0]?.id ?? "");
       setNisList([]);
       setFileName("");
       setError(null);
       setIsRunning(false);
       setMissing([]);
     }
-  }, [open, classes]);
+  }, [open, classes, defaultClassId]);
 
   const handleFile = async (file: File | null) => {
     setError(null);

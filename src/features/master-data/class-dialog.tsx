@@ -7,7 +7,7 @@ import { z } from "zod";
 import { Modal } from "../../components/ui/modal";
 import { getSupabase } from "../../lib/supabase";
 import { unwrapRpc } from "../../lib/rpc";
-import type { StaffRow } from "./queries";
+import type { ClassRow, StaffRow } from "./queries";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Nama kelas wajib diisi.").max(80, "Maksimal 80 karakter."),
@@ -30,9 +30,10 @@ type Props = {
   activeYearId: string;
   activeYearName: string;
   staff: StaffRow[];
+  classes: ClassRow[];
 };
 
-export function ClassDialog({ open, onClose, onSaved, activeYearId, activeYearName, staff }: Props) {
+export function ClassDialog({ open, onClose, onSaved, activeYearId, activeYearName, staff, classes }: Props) {
   const queryClient = useQueryClient();
   const [serverError, setServerError] = useState<string | null>(null);
   const { register, handleSubmit, reset, formState: { errors } } = useForm<Values>({
@@ -46,6 +47,13 @@ export function ClassDialog({ open, onClose, onSaved, activeYearId, activeYearNa
       reset({ name: "", grade_level: "10", homeroom_teacher_id: "" });
     }
   }, [open, reset]);
+
+  const assignedTeacherIds = new Set(
+    classes
+      .map((item) => item.homeroom_teacher_id)
+      .filter((id): id is string => Boolean(id)),
+  );
+  const availableStaff = staff.filter((person) => !assignedTeacherIds.has(person.id));
 
   const mutation = useMutation({
     mutationFn: async (values: Values) => {
@@ -102,12 +110,16 @@ export function ClassDialog({ open, onClose, onSaved, activeYearId, activeYearNa
           <label className="field-label" htmlFor="class-homeroom">Wali kelas</label>
           <select id="class-homeroom" {...register("homeroom_teacher_id")}>
             <option value="">Belum ditentukan</option>
-            {staff.map((person) => (
+            {availableStaff.map((person) => (
               <option key={person.id} value={person.id}>{person.full_name}</option>
             ))}
           </select>
           {staff.length === 0 ? (
             <span className="field-hint">Belum ada profil aktif dengan role wali kelas.</span>
+          ) : availableStaff.length === 0 ? (
+            <span className="field-hint">
+              Semua wali kelas sudah terdata pada kelas lain di tahun ajaran ini.
+            </span>
           ) : null}
         </div>
         {serverError ? <p className="alert-error form-field-full" role="alert">{serverError}</p> : null}

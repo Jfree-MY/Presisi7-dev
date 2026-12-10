@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   FileSpreadsheet,
   KeyRound,
+  Pencil,
   Power,
   RotateCcw,
   Search,
@@ -18,6 +19,7 @@ import { invokeEdgeFunction } from "../../lib/functions";
 import { mapWithConcurrency } from "../../lib/concurrency";
 import { CredentialsDialog, type CredentialRow } from "../master-data/credentials-dialog";
 import { AccountDeleteDialog, type DeleteAccountTarget } from "./account-delete-dialog";
+import { AccountEditDialog, type EditableAccount } from "./account-edit-dialog";
 import { MasterAccountDialog } from "./master-account-dialog";
 import { MasterImportDialog } from "./master-import-dialog";
 import { StudentAccountDialog } from "./student-account-dialog";
@@ -75,6 +77,7 @@ export function AccountsPage() {
   const [selectedMasterIds, setSelectedMasterIds] = useState<Set<string>>(new Set());
   const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
   const [deleteTargets, setDeleteTargets] = useState<DeleteAccountTarget[] | null>(null);
+  const [editAccount, setEditAccount] = useState<EditableAccount | null>(null);
 
   const staffQuery = useMasterAccounts(isAdmin);
   const classesQuery = useAccountClasses(isAdmin);
@@ -322,6 +325,12 @@ export function AccountsPage() {
     void refetchAll();
   };
 
+  const handleAccountSaved = (message: string) => {
+    setNotice(message);
+    setEditAccount(null);
+    void refetchAll();
+  };
+
   const masterTargets = selectedMaster.map((person) => ({
     user_id: person.id,
     full_name: person.full_name,
@@ -509,6 +518,7 @@ export function AccountsPage() {
                       <th scope="col">Email</th>
                       <th scope="col">Role</th>
                       <th scope="col">Status</th>
+                      <th scope="col">Ubah</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -539,6 +549,23 @@ export function AccountsPage() {
                           <span className={person.is_active ? "status-pill status-active" : "status-pill status-inactive"}>
                             {person.is_active ? "Aktif" : "Nonaktif"}
                           </span>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label={`Ubah akun ${person.full_name}`}
+                            onClick={() =>
+                              setEditAccount({
+                                user_id: person.id,
+                                kind: "master",
+                                full_name: person.full_name,
+                                email: person.email,
+                              })
+                            }
+                          >
+                            <Pencil size={15} aria-hidden="true" />
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -682,6 +709,7 @@ export function AccountsPage() {
                       <th scope="col">Nama</th>
                       <th scope="col">Kelas</th>
                       <th scope="col">Akun login</th>
+                      <th scope="col">Ubah</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -701,7 +729,7 @@ export function AccountsPage() {
                         </td>
                         <td>{student.nis}</td>
                         <th scope="row">{student.full_name}</th>
-                        <td>{student.class_name ?? "Belum ada kelas"}</td>
+                        <td>{student.class_name ?? "Belum ditetapkan"}</td>
                         <td>
                           <span className={student.has_account ? (student.account_active ? "status-pill status-active" : "status-pill status-inactive") : "status-pill status-inactive"}>
                             {student.has_account
@@ -710,6 +738,27 @@ export function AccountsPage() {
                                 : "Nonaktif"
                               : "Belum dibuat"}
                           </span>
+                        </td>
+                        <td>
+                          {student.user_id ? (
+                            <button
+                              type="button"
+                              className="icon-button"
+                              aria-label={`Ubah akun ${student.full_name}`}
+                              onClick={() =>
+                                setEditAccount({
+                                  user_id: student.user_id ?? "",
+                                  kind: "siswa",
+                                  full_name: student.full_name,
+                                  nis: student.nis,
+                                })
+                              }
+                            >
+                              <Pencil size={15} aria-hidden="true" />
+                            </button>
+                          ) : (
+                            <span className="field-hint">-</span>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -775,6 +824,12 @@ export function AccountsPage() {
         open={studentImportOpen}
         onClose={() => setStudentImportOpen(false)}
         onImported={handleStudentCreated}
+      />
+      <AccountEditDialog
+        open={editAccount !== null}
+        account={editAccount}
+        onClose={() => setEditAccount(null)}
+        onSaved={handleAccountSaved}
       />
       <AccountDeleteDialog
         open={deleteTargets !== null}

@@ -911,10 +911,13 @@ export type Database = {
       }
       rpc_list_attendance_requests: {
         Args: {
+          p_class_id?: string
+          p_end_date?: string
           p_limit?: number
           p_offset?: number
           p_request_type?: string
           p_search?: string
+          p_start_date?: string
           p_status?: string
         }
         Returns: Json
@@ -1081,6 +1084,24 @@ export type Database = {
           p_request_type: string
           p_start_date: string
           p_student_id: string
+        }
+        Returns: Json
+      }
+      rpc_remove_students_from_class: {
+        Args: {
+          p_academic_year_id: string
+          p_class_id: string
+          p_idempotency_key?: string
+          p_student_ids: string[]
+        }
+        Returns: Json
+      }
+      rpc_update_class: {
+        Args: {
+          p_class_id: string
+          p_homeroom_teacher_id?: string
+          p_idempotency_key?: string
+          p_name: string
         }
         Returns: Json
       }
