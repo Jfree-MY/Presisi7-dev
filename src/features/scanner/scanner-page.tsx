@@ -10,6 +10,8 @@ import {
   Focus,
   Keyboard,
   LockKeyhole,
+  Maximize2,
+  Minimize2,
   ScanLine,
   SwitchCamera,
   Unplug,
@@ -161,6 +163,10 @@ export function ScannerPage() {
   const scannerBufferTimerRef = useRef<number | null>(null);
   const compatModeRef = useRef(compatMode);
   const facingModeRef = useRef<"user" | "environment" | null>(null);
+  const pageRef = useRef<HTMLElement | null>(null);
+  const [isFullscreenCss, setIsFullscreenCss] = useState(false);
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
+  const isFullscreen = isFullscreenCss || isNativeFullscreen;
   const isMobileDevice =
     typeof navigator !== "undefined" &&
     (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1);
@@ -311,12 +317,23 @@ export function ScannerPage() {
         },
         (decodedText) => {
           if (processingRef.current) return;
+          const token = normalizeScannedToken(decodedText);
+          if (!token) {
+            setResult({
+              kind: "error",
+              code: "INVALID_QR_TOKEN",
+              message: "Token QR harus berupa 64 karakter hex.",
+            });
+            return;
+          }
           clearScanHintTimer();
           setScanHint(null);
-          void (async () => {
-            await stopCameraInstance();
-            processTokenRef.current(decodedText, "camera");
-          })();
+          try {
+            scanner.pause(true);
+          } catch {
+            // Pause is best-effort; the scanner keeps running if unsupported.
+          }
+          processTokenRef.current(token, "camera");
         },
         () => {
           // Per-frame decode misses are expected and need no UI feedback.
@@ -430,6 +447,28 @@ export function ScannerPage() {
     }
   };
 
+  const toggleFullscreen = async () => {
+    if (isNativeFullscreen) {
+      await document.exitFullscreen().catch(() => {});
+      return;
+    }
+    if (isFullscreenCss) {
+      setIsFullscreenCss(false);
+      return;
+    }
+    const element = pageRef.current;
+    if (!element) return;
+    if (typeof element.requestFullscreen === "function") {
+      try {
+        await element.requestFullscreen();
+        return;
+      } catch {
+        // Fall back to CSS fullscreen when the Fullscreen API is blocked.
+      }
+    }
+    setIsFullscreenCss(true);
+  };
+
   const processToken = async (rawToken: string, source: "camera" | "manual") => {
     if (!device || processingRef.current) return;
     const token = normalizeScannedToken(rawToken);
@@ -498,8 +537,15 @@ export function ScannerPage() {
       }
       if (source === "camera" && cameraActiveRef.current && mountedRef.current) {
         window.setTimeout(() => {
-          if (cameraActiveRef.current && mountedRef.current) void startCamera();
-        }, 1_300);
+          if (!cameraActiveRef.current || !mountedRef.current) return;
+          const scanner = scannerRef.current;
+          if (!scanner) return;
+          try {
+            scanner.resume();
+          } catch {
+            // If pause failed, the scanner is already running.
+          }
+        }, 1_200);
       }
     }
   };
@@ -513,6 +559,21 @@ export function ScannerPage() {
   useEffect(() => {
     compatModeRef.current = compatMode;
   }, [compatMode]);
+
+  useEffect(() => {
+    const onChange = () => setIsNativeFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  useEffect(() => {
+    if (!isFullscreenCss) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsFullscreenCss(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isFullscreenCss]);
 
   useEffect(() => {
     if (!device || !isAllowed) return;
@@ -630,31 +691,45 @@ export function ScannerPage() {
   }
 
   return (
-    <section className="page-content scanner-page">
+    <section
+      ref={pageRef}
+      className={`page-content scanner-page${isFullscreen ? " is-fullscreen" : ""}`}
+    >
       <header className="page-heading">
         <div>
           <p className="eyebrow">SCANNER</p>
           <h1>Scan kehadiran</h1>
           <p className="muted">Pindai kartu QR siswa atau masukkan token secara manual.</p>
         </div>
-        {device ? (
-          <div className="panel-actions">
-            <span className="environment-pill"><i aria-hidden="true" /> {device.name}</span>
-            <button
-              type="button"
-              className="button-quiet button-compact"
-              onClick={() => {
-                void stopCamera();
-                clearStoredDevice();
-                setDevice(null);
-                setResult(null);
-                setNotice(null);
-              }}
-            >
-              <Unplug size={14} aria-hidden="true" /> Lupakan perangkat
-            </button>
-          </div>
-        ) : null}
+        <div className="panel-actions">
+          <button
+            type="button"
+            className="button-quiet button-compact"
+            onClick={() => void toggleFullscreen()}
+            aria-label={isFullscreen ? "Keluar dari layar penuh" : "Tampilkan layar penuh"}
+          >
+            {isFullscreen ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
+            {isFullscreen ? "Keluar" : "Layar penuh"}
+          </button>
+          {device ? (
+            <>
+              <span className="environment-pill"><i aria-hidden="true" /> {device.name}</span>
+              <button
+                type="button"
+                className="button-quiet button-compact"
+                onClick={() => {
+                  void stopCamera();
+                  clearStoredDevice();
+                  setDevice(null);
+                  setResult(null);
+                  setNotice(null);
+                }}
+              >
+                <Unplug size={14} aria-hidden="true" /> Lupakan perangkat
+              </button>
+            </>
+          ) : null}
+        </div>
       </header>
 
       {notice ? <p className="alert-success" role="status">{notice}</p> : null}

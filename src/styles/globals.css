@@ -476,6 +476,42 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .scanner-setting select { height: 38px; border: 1px solid var(--border); border-radius: 10px; padding: 0 10px; background: #fff; font-size: 12px; }
 .scanner-compat { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; color: var(--muted); padding-bottom: 9px; }
 .scanner-compat input { accent-color: var(--primary); }
+
+.scanner-page.is-fullscreen, .scanner-page:fullscreen {
+  position: fixed; inset: 0; z-index: 100; max-width: none; margin: 0;
+  padding: clamp(14px, 2vw, 32px); background: var(--canvas); overflow: auto;
+}
+.scanner-page.is-fullscreen .scanner-layout, .scanner-page:fullscreen .scanner-layout {
+  grid-template-columns: minmax(0, 1.5fr) minmax(320px, 0.8fr);
+  align-items: stretch; gap: clamp(14px, 2vw, 26px);
+}
+.scanner-page.is-fullscreen .scanner-viewport, .scanner-page:fullscreen .scanner-viewport {
+  min-height: min(70vh, 760px);
+}
+.scanner-page.is-fullscreen .scan-feedback, .scanner-page:fullscreen .scan-feedback {
+  min-height: 180px; font-size: 14px; padding: 22px;
+}
+.scanner-page.is-fullscreen .scan-feedback strong, .scanner-page:fullscreen .scan-feedback strong {
+  font-size: clamp(24px, 2.6vw, 40px);
+}
+.scanner-page.is-fullscreen .scan-feedback .scan-status,
+.scanner-page:fullscreen .scan-feedback .scan-status {
+  font-size: clamp(18px, 1.8vw, 26px); font-weight: 800;
+}
+.scanner-page.is-fullscreen .scan-history strong, .scanner-page:fullscreen .scan-history strong {
+  font-size: 14px;
+}
+.scanner-page.is-fullscreen .scan-history div span, .scanner-page:fullscreen .scan-history div span {
+  font-size: 12px; max-width: 50ch;
+}
+@media (max-width: 900px) {
+  .scanner-page.is-fullscreen .scanner-layout, .scanner-page:fullscreen .scanner-layout {
+    grid-template-columns: 1fr;
+  }
+  .scanner-page.is-fullscreen .scanner-viewport, .scanner-page:fullscreen .scanner-viewport {
+    min-height: 42vh;
+  }
+}
 .scanner-placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #CBD5E1; text-align: center; padding: 20px; }
 .scanner-placeholder svg { color: #94A3B8; }
 .scanner-placeholder strong { font-size: 14px; color: #E2E8F0; }

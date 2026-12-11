@@ -183,6 +183,8 @@ Gunakan akun nyata, bukan akun uji sementara.
 - Pairing perangkat baru berhasil dan dapat dicabut.
 - Scan QR menghasilkan check-in atau check-out sesuai jadwal.
 - Webcam: pilih kamera yang benar; di ponsel gunakan tombol **Ganti kamera** untuk depan/belakang. Jika QR tidak terbaca, coba **Mode kompatibilitas**. Preview dan hasil scan harus muncul tanpa error konsol.
+- **Layar penuh**: tombol membuka mode fullscreen/CSS, tampilan membesar, dan tombol **Keluar**/`Escape` kembali normal.
+- Scan berulang terasa responsif: kamera di-pause/resume, bukan dihentikan/dinyalakan ulang.
 - Scanner USB HID: input token otomatis fokus; scan kartu QR mengirim token + Enter/Tab dan hasil muncul. Tombol **Fokuskan scanner** mengembalikan fokus.
 - Job alpa manual dari SQL:
   ```sql

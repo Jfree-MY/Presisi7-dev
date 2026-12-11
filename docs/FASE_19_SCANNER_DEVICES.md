@@ -52,8 +52,27 @@ Scanner barcode/QR USB umumnya bekerja sebagai keyboard: mengetik token lalu Ent
 
 Barcode NIS 1D belum didukung karena token QR berbeda dari NIS. Jika dibutuhkan, perlu alur keamanan baru untuk memetakan NIS ke token aktif.
 
+## Mode layar penuh (monitor eksternal / TV)
+
+- Tombol **Layar penuh** di header scanner memakai Fullscreen API pada elemen halaman scanner.
+- Jika browser TV tidak mendukung Fullscreen API atau menolaknya, aplikasi otomatis memakai **mode CSS fullscreen** (`position: fixed`, menutupi seluruh viewport).
+- Saat aktif:
+  - kamera dan panel hasil membesar; nama siswa/status memakai ukuran font besar,
+  - riwayat sesi tetap terlihat,
+  - tombol berubah menjadi **Keluar**; tombol `Escape` juga keluar dari mode CSS.
+- Layout otomatis menumpuk pada layar sempit; pada TV/monitor lebar memakai dua kolom.
+
+## Performa scan
+
+- Saat QR terbaca, kamera **dipause** (`scanner.pause(true)`), bukan dihentikan dan diinisialisasi ulang.
+- Setelah hasil muncul (~1,2 detik), scanner **resume** (`scanner.resume()`), sehingga scan berikutnya tidak perlu membuka kamera dari awal.
+- Ini menghilangkan delay stop/start kamera yang sebelumnya terjadi pada setiap scan.
+- Overlay "Memproses token..." tetap tampil selama request ke Edge Function.
+- Jika pause tidak didukung, scanner tetap berjalan dan resume diabaikan dengan aman.
+
 ## Pengujian
 
 - Unit test `src/features/scanner/token.test.ts`: normalisasi token, ekstraksi dari prefix/URL, penolakan input salah.
-- Unit test `src/features/scanner/camera.test.ts`: prioritas kamera tersimpan, melewati kamera virtual, fallback ke kamera pertama.
-- Uji manual: webcam (mode normal dan kompatibilitas), scanner USB (Enter/Tab), dan input manual.
+- Unit test `src/features/scanner/camera.test.ts`: prioritas kamera tersimpan, melewati kamera virtual, fallback ke kamera pertama, dan pemilihan kamera depan/belakang.
+- Uji browser dengan kamera palsu: kamera aktif 1280×720, tombol **Ganti kamera** beralih ke `facingMode` belakang, **Layar penuh** masuk native fullscreen, tombol keluar mengembalikan layout, dan 0 console error.
+- Uji manual: webcam (mode normal dan kompatibilitas), scanner USB (Enter/Tab), serta tampilan TV/monitor eksternal.
