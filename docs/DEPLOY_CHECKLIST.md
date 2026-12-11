@@ -121,6 +121,7 @@ URL produksi: **`https://presisi7-ejq.pages.dev`** (project Cloudflare `presisi7
    npx wrangler pages project create presisi7 --production-branch main
    npx wrangler pages deploy dist --project-name presisi7 --branch main
    ```
+   Atau gunakan `.\scripts\deploy-cloudflare.ps1` yang menjalankan typecheck, lint, test, build, deploy, lalu memverifikasi `/login`, `/dashboard`, `/ganti-password`, dan header keamanan.
    Build lokal memakai `.env.local`; untuk Git integration isi variable di dashboard.
 6. Buka halaman berikut dan pastikan tidak ada error konsol:
    - `/login`

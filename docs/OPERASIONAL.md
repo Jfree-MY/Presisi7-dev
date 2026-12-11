@@ -91,6 +91,12 @@ npx wrangler pages project create presisi7 --production-branch main
 npx wrangler pages deploy dist --project-name presisi7 --branch main
 ```
 
+Atau satu perintah yang sekaligus menjalankan typecheck, lint, test, build, deploy, dan verifikasi header/route:
+
+```powershell
+.\scripts\deploy-cloudflare.ps1
+```
+
 5. URL produksi saat ini: `https://presisi7-ejq.pages.dev`.
 6. Setelah domain final ditentukan, isi di Supabase → Authentication → URL Configuration:
    - **Site URL**: `https://presisi7-ejq.pages.dev`
