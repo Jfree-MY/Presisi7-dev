@@ -1,0 +1,54 @@
+# Presisi7: Scanner Webcam dan Perangkat USB
+
+Status per 12 Desember 2026. Perbaikan untuk webcam yang menampilkan preview tetapi tidak pernah membaca QR, serta dukungan scanner barcode/QR USB HID.
+
+## Webcam
+
+### Perubahan
+
+- **Pemilih kamera** di halaman scanner. Pilihan disimpan di `localStorage` dan dipakai lagi pada kunjungan berikutnya.
+- Pemilihan default tidak lagi memakai kamera terakhir. Kamera virtual (OBS, Snap, ManyCam, DroidCam, Iriun, dsb.) dilewati bila ada kamera fisik.
+- Izin kamera diminta lebih dulu bila label perangkat masih kosong.
+- `qrbox` responsif (~70% sisi terpendek) dan `aspectRatio: 1` dihapus.
+- Video tidak lagi memakai `object-fit: cover` + `max-height`, sehingga area scan sejajar dengan gambar.
+- Resolusi ideal 1280×720, `fps` 12, dan `focusMode: continuous` dicoba bila didukung.
+- **Mode kompatibilitas** mematikan BarcodeDetector native dan memakai ZXing. Berguna bila preview jalan tetapi QR tidak terbaca.
+- Pesan error dibedakan: izin ditolak, kamera tidak ditemukan, kamera dipakai aplikasi lain, dan resolusi tidak didukung.
+- Panel info menampilkan label kamera dan resolusi aktif.
+
+### Troubleshooting
+
+1. Pastikan situs dibuka lewat HTTPS atau `localhost`.
+2. Pilih kamera yang benar; hindari kamera virtual.
+3. Aktifkan **Mode kompatibilitas**, lalu mulai kamera lagi.
+4. Tutup Zoom/Teams/OBS yang memakai kamera.
+5. Dekatkan kartu sampai QR memenuhi bingkai dan fokus.
+6. Jika tetap gagal, coba browser lain (Chrome/Edge) dan kamera lain.
+
+## Scanner USB HID
+
+Scanner barcode/QR USB umumnya bekerja sebagai keyboard: mengetik token lalu Enter.
+
+### Perubahan
+
+- Input **Token / scanner perangkat** otomatis fokus saat halaman dibuka, saat jendela kembali aktif, dan setelah setiap scan.
+- Suffix **Enter** dan **Tab** diproses.
+- Penangkapan keyboard global saat fokus tidak berada di input lain, sehingga scan tetap masuk meski halaman baru dibuka.
+- Hasil scan dinormalisasi: spasi/CR/LF dibuang, huruf diubah ke lowercase, dan token 64-hex diekstrak dari prefix/suffix atau URL.
+- Tombol **Fokuskan scanner** untuk mengembalikan fokus ke input.
+
+### Konfigurasi scanner yang disarankan
+
+- Mode: **HID keyboard / keyboard wedge**.
+- Suffix: **Enter** (Tab juga didukung).
+- Prefix: kosong.
+- Layout keyboard: **US**.
+- Uji di Notepad: scan kartu, pastikan 64 karakter hex muncul lalu baris baru.
+
+Barcode NIS 1D belum didukung karena token QR berbeda dari NIS. Jika dibutuhkan, perlu alur keamanan baru untuk memetakan NIS ke token aktif.
+
+## Pengujian
+
+- Unit test `src/features/scanner/token.test.ts`: normalisasi token, ekstraksi dari prefix/URL, penolakan input salah.
+- Unit test `src/features/scanner/camera.test.ts`: prioritas kamera tersimpan, melewati kamera virtual, fallback ke kamera pertama.
+- Uji manual: webcam (mode normal dan kompatibilitas), scanner USB (Enter/Tab), dan input manual.

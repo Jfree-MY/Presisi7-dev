@@ -110,6 +110,13 @@ Atau satu perintah yang sekaligus menjalankan typecheck, lint, test, build, depl
 
 Catatan LAN: kamera scanner butuh HTTPS atau `localhost`. Membuka lewat `http://192.168.x.x` membuat kamera diblokir browser; gunakan input token manual atau akses lewat HTTPS.
 
+### Stasiun scanner
+
+- **Webcam**: pilih kamera yang benar dari dropdown **Kamera**. Jika QR tetap tidak terbaca, aktifkan **Mode kompatibilitas** (memaksa ZXing, bukan BarcodeDetector native), pastikan tidak ada aplikasi lain yang memakai kamera, dan dekatkan kartu sampai fokus.
+- **Scanner USB HID**: set scanner ke mode keyboard/HID dengan suffix **Enter** (Tab juga didukung), layout US, tanpa prefix. Input token otomatis fokus; hasil scan langsung diproses. Gunakan tombol **Fokuskan scanner** bila fokus berpindah.
+- Scanner harus memindai **kartu QR Presisi7** (token 64-hex). Barcode NIS 1D belum didukung.
+- Detail troubleshooting: `docs/FASE_19_SCANNER_DEVICES.md`.
+
 ## 5. Akun dan role
 
 - Admin pertama dibuat lewat `rpc_bootstrap_admin` (sudah dijalankan untuk `jefri@presisi7.com`).

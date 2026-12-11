@@ -7,6 +7,7 @@ import {
   Camera,
   CameraOff,
   CheckCircle2,
+  Focus,
   Keyboard,
   LockKeyhole,
   ScanLine,
@@ -23,6 +24,8 @@ import {
   type StoredDevice,
 } from "../../lib/device";
 import type { Database } from "../../lib/database.types";
+import { selectPreferredCamera, type CameraOption } from "./camera";
+import { normalizeScannedToken } from "./token";
 
 type AppRole = Database["public"]["Enums"]["app_role"];
 
@@ -58,7 +61,44 @@ type PairResult = {
   device_secret: string;
 };
 
-const TOKEN_PATTERN = /^[a-f0-9]{64}$/i;
+const CAMERA_STORAGE_KEY = "presisi7:scanner-camera";
+const COMPAT_STORAGE_KEY = "presisi7:scanner-compat";
+
+function readStoredCameraId(): string {
+  try {
+    return window.localStorage.getItem(CAMERA_STORAGE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function readStoredCompatMode(): boolean {
+  try {
+    return window.localStorage.getItem(COMPAT_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function describeCameraError(error: unknown): string {
+  if (error instanceof DOMException) {
+    switch (error.name) {
+      case "NotAllowedError":
+        return "Izin kamera ditolak. Klik ikon kamera di address bar, izinkan akses, lalu coba lagi.";
+      case "NotFoundError":
+        return "Tidak ada kamera yang terdeteksi di perangkat ini.";
+      case "NotReadableError":
+        return "Kamera sedang dipakai aplikasi lain (Zoom, Teams, OBS, dan sejenisnya). Tutup aplikasi tersebut lalu coba lagi.";
+      case "OverconstrainedError":
+        return "Kamera tidak mendukung resolusi yang diminta. Coba pilih kamera lain.";
+      default:
+        return `Kamera gagal diaktifkan: ${error.message}`;
+    }
+  }
+  return error instanceof Error
+    ? `Kamera gagal diaktifkan: ${error.message}`
+    : "Kamera gagal diaktifkan. Periksa izin kamera browser.";
+}
 
 const statusLabels: Record<string, string> = {
   hadir: "Hadir",
@@ -104,6 +144,10 @@ export function ScannerPage() {
   const [result, setResult] = useState<ScanResult | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const [cameras, setCameras] = useState<CameraOption[]>([]);
+  const [selectedCameraId, setSelectedCameraId] = useState<string>(() => readStoredCameraId());
+  const [compatMode, setCompatMode] = useState<boolean>(() => readStoredCompatMode());
+  const [cameraInfo, setCameraInfo] = useState<string | null>(null);
 
   const scannerRef = useRef<Html5QrcodeInstance | null>(null);
   const cameraActiveRef = useRef(false);
@@ -111,6 +155,10 @@ export function ScannerPage() {
   const mountedRef = useRef(true);
   const scanHintTimerRef = useRef<number | null>(null);
   const processTokenRef = useRef<(token: string, source: "camera" | "manual") => void>(() => {});
+  const manualInputRef = useRef<HTMLInputElement | null>(null);
+  const scannerBufferRef = useRef("");
+  const scannerBufferTimerRef = useRef<number | null>(null);
+  const compatModeRef = useRef(compatMode);
 
   const roleQuery = useQuery({
     queryKey: ["my-role"],
@@ -181,30 +229,59 @@ export function ScannerPage() {
 
     setCameraError(null);
     setScanHint(null);
+    setCameraInfo(null);
     clearScanHintTimer();
     try {
       const { Html5Qrcode } = await import("html5-qrcode");
       if (!mountedRef.current) return;
-      const cameras = await Html5Qrcode.getCameras();
-      if (cameras.length === 0) {
+      let available = await Html5Qrcode.getCameras();
+      if (available.length === 0) {
         throw new Error("Tidak ada kamera yang terdeteksi.");
       }
-      const preferredCamera =
-        cameras.find((camera) => /back|rear|environment|belakang/i.test(camera.label)) ??
-        cameras[cameras.length - 1] ??
-        cameras[0];
+      // Labels are often empty until camera permission has been granted.
+      if (available.every((camera) => !camera.label)) {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        stream.getTracks().forEach((track) => track.stop());
+        available = await Html5Qrcode.getCameras();
+      }
+      if (!mountedRef.current) return;
+      setCameras(available);
+
+      const preferredCamera = selectPreferredCamera(
+        available,
+        selectedCameraId || readStoredCameraId(),
+      );
       if (!preferredCamera) {
         throw new Error("Kamera tidak tersedia.");
+      }
+      if (preferredCamera.id !== selectedCameraId) {
+        setSelectedCameraId(preferredCamera.id);
+        try {
+          window.localStorage.setItem(CAMERA_STORAGE_KEY, preferredCamera.id);
+        } catch {
+          // Storage can be unavailable in private mode.
+        }
       }
 
       const scanner = new Html5Qrcode("qr-reader", {
         verbose: false,
-        useBarCodeDetectorIfSupported: true,
+        useBarCodeDetectorIfSupported: !compatModeRef.current,
       });
       scannerRef.current = scanner;
       await scanner.start(
         preferredCamera.id,
-        { fps: 10, qrbox: { width: 260, height: 260 }, aspectRatio: 1 },
+        {
+          fps: 12,
+          qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
+            const min = Math.min(viewfinderWidth, viewfinderHeight);
+            const size = Math.max(180, Math.round(min * 0.7));
+            return { width: size, height: size };
+          },
+          videoConstraints: {
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+        },
         (decodedText) => {
           if (processingRef.current) return;
           clearScanHintTimer();
@@ -222,13 +299,34 @@ export function ScannerPage() {
         await stopCameraInstance();
         return;
       }
+
+      try {
+        const capabilities = scanner.getRunningTrackCapabilities() as MediaTrackCapabilities & {
+          focusMode?: string[];
+        };
+        if (Array.isArray(capabilities.focusMode) && capabilities.focusMode.includes("continuous")) {
+          await scanner.applyVideoConstraints({
+            advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet],
+          });
+        }
+      } catch {
+        // Focus control is optional and not supported by every webcam.
+      }
+
+      const settings = scanner.getRunningTrackSettings();
+      const resolution =
+        settings.width && settings.height
+          ? `${settings.width}×${settings.height}`
+          : "resolusi tidak diketahui";
+      setCameraInfo(`${preferredCamera.label || "Kamera"} · ${resolution}`);
+
       cameraActiveRef.current = true;
       setCameraActive(true);
       setScanHint("Kamera aktif. Arahkan kartu QR ke dalam bingkai sampai terdeteksi.");
       scanHintTimerRef.current = window.setTimeout(() => {
         if (cameraActiveRef.current && !processingRef.current) {
           setScanHint(
-            "Belum ada QR terbaca. Dekatkan kartu, pastikan cahaya cukup, atau gunakan token manual di bawah.",
+            "Belum ada QR terbaca. Pilih kamera lain, dekatkan kartu, atau aktifkan mode kompatibilitas.",
           );
         }
       }, 8_000);
@@ -237,11 +335,8 @@ export function ScannerPage() {
       cameraActiveRef.current = false;
       setCameraActive(false);
       setScanHint(null);
-      setCameraError(
-        error instanceof Error
-          ? `Kamera gagal diaktifkan: ${error.message}`
-          : `Kamera gagal diaktifkan: ${String(error)}. Periksa izin kamera browser.`,
-      );
+      setCameraInfo(null);
+      setCameraError(describeCameraError(error));
     }
   };
 
@@ -249,14 +344,15 @@ export function ScannerPage() {
     cameraActiveRef.current = false;
     setCameraActive(false);
     setScanHint(null);
+    setCameraInfo(null);
     clearScanHintTimer();
     await stopCameraInstance();
   };
 
   const processToken = async (rawToken: string, source: "camera" | "manual") => {
     if (!device || processingRef.current) return;
-    const token = rawToken.trim().toLowerCase();
-    if (!TOKEN_PATTERN.test(token)) {
+    const token = normalizeScannedToken(rawToken);
+    if (!token) {
       setResult({
         kind: "error",
         code: "INVALID_QR_TOKEN",
@@ -284,7 +380,7 @@ export function ScannerPage() {
           {
             id: data.attendance_id,
             name: data.student_name,
-            detail: `${statusLabels[data.status] ?? data.status} Â· ${data.event_type === "check_out" ? "Pulang" : "Masuk"}`,
+            detail: `${statusLabels[data.status] ?? data.status} · ${data.event_type === "check_out" ? "Pulang" : "Masuk"}`,
             ok: true,
             time: timeFormatter.format(new Date(data.recorded_at)),
           },
@@ -314,6 +410,11 @@ export function ScannerPage() {
     } finally {
       processingRef.current = false;
       setIsProcessing(false);
+      if (source === "manual") {
+        window.setTimeout(() => {
+          if (mountedRef.current) manualInputRef.current?.focus();
+        }, 50);
+      }
       if (source === "camera" && cameraActiveRef.current && mountedRef.current) {
         window.setTimeout(() => {
           if (cameraActiveRef.current && mountedRef.current) void startCamera();
@@ -329,6 +430,65 @@ export function ScannerPage() {
   });
 
   useEffect(() => {
+    compatModeRef.current = compatMode;
+  }, [compatMode]);
+
+  useEffect(() => {
+    if (!device || !isAllowed) return;
+    const focusInput = () => {
+      if (document.activeElement === document.body) {
+        manualInputRef.current?.focus();
+      }
+    };
+    const timer = window.setTimeout(() => manualInputRef.current?.focus(), 150);
+    window.addEventListener("focus", focusInput);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", focusInput);
+    };
+  }, [device, isAllowed]);
+
+  useEffect(() => {
+    if (!device) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (event.key === "Enter" || event.key === "Tab") {
+        const token = normalizeScannedToken(scannerBufferRef.current);
+        scannerBufferRef.current = "";
+        if (token) {
+          event.preventDefault();
+          processTokenRef.current(token, "manual");
+        }
+        return;
+      }
+
+      if (event.key.length === 1 && event.key.trim().length > 0) {
+        scannerBufferRef.current += event.key;
+        if (scannerBufferRef.current.length > 128) scannerBufferRef.current = "";
+        if (scannerBufferTimerRef.current !== null) {
+          window.clearTimeout(scannerBufferTimerRef.current);
+        }
+        scannerBufferTimerRef.current = window.setTimeout(() => {
+          scannerBufferRef.current = "";
+        }, 1_000);
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [device]);
+
+  useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
@@ -337,6 +497,11 @@ export function ScannerPage() {
         window.clearTimeout(scanHintTimerRef.current);
         scanHintTimerRef.current = null;
       }
+      if (scannerBufferTimerRef.current !== null) {
+        window.clearTimeout(scannerBufferTimerRef.current);
+        scannerBufferTimerRef.current = null;
+      }
+      scannerBufferRef.current = "";
       void stopCameraInstance();
     };
     // The scanner must be torn down exactly once on unmount.
@@ -484,6 +649,62 @@ export function ScannerPage() {
               </div>
             </div>
 
+            <div className="scanner-settings">
+              <div className="scanner-setting">
+                <label className="field-label" htmlFor="scanner-camera">Kamera</label>
+                <select
+                  id="scanner-camera"
+                  value={selectedCameraId}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setSelectedCameraId(next);
+                    try {
+                      if (next) window.localStorage.setItem(CAMERA_STORAGE_KEY, next);
+                      else window.localStorage.removeItem(CAMERA_STORAGE_KEY);
+                    } catch {
+                      // Storage can be unavailable in private mode.
+                    }
+                  }}
+                  disabled={cameraActive || isProcessing}
+                >
+                  <option value="">Otomatis</option>
+                  {cameras.map((camera) => (
+                    <option key={camera.id} value={camera.id}>
+                      {camera.label || "Kamera tanpa nama"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <label className="checkbox-label scanner-compat">
+                <input
+                  type="checkbox"
+                  checked={compatMode}
+                  onChange={(event) => {
+                    const next = event.target.checked;
+                    setCompatMode(next);
+                    try {
+                      window.localStorage.setItem(COMPAT_STORAGE_KEY, next ? "1" : "0");
+                    } catch {
+                      // Storage can be unavailable in private mode.
+                    }
+                  }}
+                  disabled={cameraActive || isProcessing}
+                />
+                Mode kompatibilitas (nonaktifkan deteksi native)
+              </label>
+
+              <button
+                type="button"
+                className="button-quiet button-compact"
+                onClick={() => manualInputRef.current?.focus()}
+              >
+                <Focus size={14} aria-hidden="true" /> Fokuskan scanner
+              </button>
+            </div>
+
+            {cameraInfo ? <p className="field-hint">Kamera aktif: {cameraInfo}</p> : null}
+
             <div className="scanner-viewport">
               <div id="qr-reader" className="scanner-reader" />
               {!cameraActive ? (
@@ -504,28 +725,39 @@ export function ScannerPage() {
               onSubmit={(event) => {
                 event.preventDefault();
                 setManualError(null);
-                if (!TOKEN_PATTERN.test(manualToken.trim())) {
+                const token = normalizeScannedToken(manualToken);
+                if (!token) {
                   setManualError("Token harus 64 karakter hex.");
                   return;
                 }
-                processTokenRef.current(manualToken, "manual");
+                processTokenRef.current(token, "manual");
                 setManualToken("");
               }}
             >
               <div className="form-field">
-                <label className="field-label" htmlFor="manual-token">Token manual</label>
+                <label className="field-label" htmlFor="manual-token">Token / scanner perangkat</label>
                 <div className="search-input">
                   <Keyboard size={16} aria-hidden="true" />
                   <input
                     id="manual-token"
-                    placeholder="Tempel token 64 karakter"
+                    ref={manualInputRef}
+                    placeholder="Scan kartu QR atau tempel token"
                     value={manualToken}
                     onChange={(event) => setManualToken(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Tab" && manualToken.trim()) {
+                        event.preventDefault();
+                        event.currentTarget.form?.requestSubmit();
+                      }
+                    }}
                     autoComplete="off"
                     spellCheck={false}
                   />
                 </div>
                 {manualError ? <span className="field-error">{manualError}</span> : null}
+                <span className="field-hint">
+                  Scanner USB HID mengirim token lalu Enter/Tab. Input ini otomatis fokus setelah scan.
+                </span>
               </div>
               <button type="submit" className="button-primary" disabled={isProcessing}>
                 Proses token
@@ -547,7 +779,7 @@ export function ScannerPage() {
                   <CheckCircle2 size={26} aria-hidden="true" />
                   <div>
                     <strong>{result.data.student_name}</strong>
-                    <span>{result.data.class_name ?? "Tanpa kelas"} Â· NIS {result.data.nis}</span>
+                    <span>{result.data.class_name ?? "Tanpa kelas"} · NIS {result.data.nis}</span>
                     <span className="scan-status">{statusLabels[result.data.status] ?? result.data.status}</span>
                     <span>{result.data.event_type === "check_out" ? "Check-out" : "Check-in"} pukul {timeFormatter.format(new Date(result.data.recorded_at))} WIB</span>
                     {result.data.replayed ? <span>Permintaan yang sama, hasil sebelumnya.</span> : null}
