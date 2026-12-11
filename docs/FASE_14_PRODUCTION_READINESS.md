@@ -31,6 +31,11 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 - Tautan lewati navigasi dan `aria-current` pada menu aktif.
 - Redirect login: admin/staff ke `/dashboard`, siswa ke `/portal`; siswa yang membuka dashboard dialihkan ke portal.
 
+### Produksi
+
+- Frontend: **Cloudflare Pages** `https://presisi7-ejq.pages.dev` (project `presisi7-ejq`), deploy manual dengan Wrangler.
+- Verifikasi 11 Desember 2026: asset build cocok dengan `dist` lokal, deep link `/dashboard` dan `/ganti-password` mengembalikan `200`, dan E2E terhadap produksi lulus 13 langkah dengan 0 console error serta 0 respons gagal.
+
 ### Kualitas kode
 
 | Perintah | Hasil |
@@ -40,20 +45,20 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 | `npm test` | 63 test, 10 file, lulus |
 | `npm run build` | Lulus |
 | `npm audit --omit=dev` | 0 kerentanan |
-| `npm run test:e2e` (preview produksi) | 13 langkah, 0 console error, 0 respons gagal |
+| `npm run test:e2e` (produksi Cloudflare Pages) | 13 langkah, 0 console error, 0 respons gagal |
 | CI | `.github/workflows/ci.yml` menjalankan typecheck, lint, test, dan build |
 
 ### Dokumentasi
 
-- `README.md` memuat daftar migrasi hingga `0041` dan status implementasi terbaru.
+- `README.md` memuat daftar migrasi hingga `0042` dan status implementasi terbaru.
 - `docs/DEPLOY_CHECKLIST.md`, `docs/OPERASIONAL.md`, dan catatan fase `FASE_2`–`FASE_16` tersedia.
 
 ## Langkah manual yang tersisa
 
-1. Set **Minimum password length** = 8 di dashboard Supabase (Authentication → Providers → Email). Leaked Password Protection native bersifat opsional karena hanya tersedia di paket Pro; penggantinya ada di aplikasi.
-2. Isi environment produksi: `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY`.
-3. Pasang `CRON_SECRET` dan aktifkan workflow scheduler.
-4. Deploy ulang Edge Function yang berubah.
-5. Jalankan smoke test setelah deploy memakai akun nyata.
+1. Tambahkan `https://presisi7-ejq.pages.dev` ke **Supabase → Authentication → URL Configuration** (Site URL dan Redirect URLs).
+2. Pasang secret GitHub `SUPABASE_URL` dan `CRON_SECRET`, lalu aktifkan workflow `alpa-scheduler`.
+3. Deploy ulang Edge Function setiap kali kodenya berubah.
+4. Siapkan backup database sesuai paket Supabase.
+5. Deploy ulang frontend dengan `npx wrangler pages deploy dist --project-name presisi7 --branch main` setiap ada perubahan.
 
 Tidak ada fitur inti yang belum diimplementasikan. Proyek siap mengikuti `docs/DEPLOY_CHECKLIST.md`.

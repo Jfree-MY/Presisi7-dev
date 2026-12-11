@@ -107,18 +107,28 @@ npx supabase secrets set CRON_SECRET="<random-panjang>" --linked
 
 ## 5. Frontend Cloudflare Pages
 
+URL produksi: **`https://presisi7-ejq.pages.dev`** (project Cloudflare `presisi7`).
+
 1. Build command `npm run build`.
 2. Output directory `dist`.
 3. Environment variables Production dan Preview:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
 4. Pastikan `public/_redirects` berisi `/* /index.html 200`.
-5. Deploy, lalu buka halaman berikut dan pastikan tidak ada error konsol:
+5. Deploy manual lewat PowerShell:
+   ```powershell
+   npx wrangler login
+   npx wrangler pages project create presisi7 --production-branch main
+   npx wrangler pages deploy dist --project-name presisi7 --branch main
+   ```
+   Build lokal memakai `.env.local`; untuk Git integration isi variable di dashboard.
+6. Buka halaman berikut dan pastikan tidak ada error konsol:
    - `/login`
    - `/dashboard`
    - `/laporan`
    - `/pengaturan`
    - `/audit`
+7. Pastikan deep link seperti `/dashboard` dan `/ganti-password` mengembalikan `200`, bukan 404.
 
 ## 6. Smoke test setelah deploy
 

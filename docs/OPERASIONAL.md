@@ -6,7 +6,7 @@ Panduan untuk menjalankan Presisi7 setelah aplikasi dipakai harian. Semua perint
 
 | Bagian | Lokasi | Keterangan |
 | --- | --- | --- |
-| Frontend | Cloudflare Pages (rekomendasi) | React/Vite statis, env `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` |
+| Frontend | Cloudflare Pages `https://presisi7-ejq.pages.dev` | React/Vite statis, env `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` |
 | Database + Auth + Storage | Supabase `Presisi7-dev` (`thqtxjbrnkcbdmddeahy`) | RLS aktif, semua mutasi lewat RPC |
 | Edge Functions | Supabase | `scan-qr`, `admin-create-user`, `admin-create-student-accounts`, `admin-account-actions`, `admin-delete-accounts`, `admin-update-account`, `mark-daily-alpa` |
 | Scheduler alpa | GitHub Actions `.github/workflows/alpa-scheduler.yml` | POST tiap 15 menit dengan `x-cron-secret` |
@@ -79,11 +79,20 @@ Invoke-RestMethod -Method Post `
 Checklist lengkap ada di `docs/DEPLOY_CHECKLIST.md`. Ringkasnya:
 
 1. Build command `npm run build`, output `dist`.
-2. Pasang env `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` untuk Production dan Preview.
-3. Tambahkan `public/_redirects` berisi `/* /index.html 200` agar route React (mis. `/laporan`) tidak 404 saat refresh.
-4. Setelah domain jadi, isi di Supabase → Authentication → URL Configuration:
-   - **Site URL**: `https://<domain-pages>`
-   - **Redirect URLs**: `https://<domain-pages>/**` dan `http://localhost:5173/**` untuk pengembangan.
+2. Isi env `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY`. Untuk build lokal, nilai diambil dari `.env.local`; untuk Git integration, isi di Cloudflare Pages → Settings → Environment variables (Production dan Preview).
+3. Pastikan `public/_redirects` berisi `/* /index.html 200` agar route React (mis. `/laporan`) tidak 404 saat refresh.
+4. Deploy lewat PowerShell (Wrangler). Nama project adalah `presisi7`, sedangkan domain produksinya `presisi7-ejq.pages.dev`:
+
+```powershell
+npx wrangler login
+npx wrangler pages project create presisi7 --production-branch main
+npx wrangler pages deploy dist --project-name presisi7 --branch main
+```
+
+5. URL produksi saat ini: `https://presisi7-ejq.pages.dev`.
+6. Setelah domain final ditentukan, isi di Supabase → Authentication → URL Configuration:
+   - **Site URL**: `https://presisi7-ejq.pages.dev`
+   - **Redirect URLs**: `https://presisi7-ejq.pages.dev/**` dan `http://localhost:5173/**` untuk pengembangan.
 
 Catatan LAN: kamera scanner butuh HTTPS atau `localhost`. Membuka lewat `http://192.168.x.x` membuat kamera diblokir browser; gunakan input token manual atau akses lewat HTTPS.
 

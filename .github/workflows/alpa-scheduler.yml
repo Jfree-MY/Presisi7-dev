@@ -28,19 +28,36 @@ jobs:
             echo "::error::Secret SUPABASE_URL dan CRON_SECRET wajib diisi."
             exit 1
           fi
+          case "$SUPABASE_URL" in
+            https://*) ;;
+            *) echo "::error::SUPABASE_URL harus diawali https://"; exit 1 ;;
+          esac
+          SUPABASE_URL="${SUPABASE_URL%/}"
 
-          response=$(curl --silent --show-error --fail-with-body \
+          response_file="$(mktemp)"
+          if ! status=$(curl --silent --show-error \
             --retry 3 --retry-delay 10 --retry-connrefused \
             --max-time 60 \
+            -o "$response_file" -w '%{http_code}' \
             -X POST "$SUPABASE_URL/functions/v1/mark-daily-alpa" \
             -H "Content-Type: application/json" \
             -H "x-cron-secret: $CRON_SECRET" \
-            -d '{}')
+            -d '{}'); then
+            echo "::error::curl gagal menghubungi $SUPABASE_URL/functions/v1/mark-daily-alpa"
+            exit 1
+          fi
 
-          echo "$response"
+          echo "HTTP status: $status"
+          cat "$response_file"
+          echo
 
           # Catat hasil penting ke ringkasan run tanpa membocorkan rahasia.
-          code=$(printf '%s' "$response" | sed -n 's/.*"code":"\([A-Z_]*\)".*/\1/p')
+          code=$(sed -n 's/.*"code":"\([A-Z_]*\)".*/\1/p' "$response_file")
           if [ -n "$code" ]; then
-            echo "### mark-daily-alpa: $code" >> "$GITHUB_STEP_SUMMARY"
+            echo "### mark-daily-alpa: $code (HTTP $status)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::mark-daily-alpa gagal dengan HTTP $status."
+            exit 1
           fi
