@@ -28,11 +28,19 @@ jobs:
             echo "::error::Secret SUPABASE_URL dan CRON_SECRET wajib diisi."
             exit 1
           fi
-          case "$SUPABASE_URL" in
-            https://*) ;;
-            *) echo "::error::SUPABASE_URL harus diawali https://"; exit 1 ;;
-          esac
-          SUPABASE_URL="${SUPABASE_URL%/}"
+
+          # Secret yang ditempel dari file bisa membawa CR/LF. curl menolak
+          # argumen dengan karakter kontrol (exit code 43), jadi bersihkan dulu.
+          SUPABASE_URL="$(printf '%s' "$SUPABASE_URL" | tr -d '[:space:]')"
+          CRON_SECRET="$(printf '%s' "$CRON_SECRET" | tr -d '\r\n')"
+
+          if ! [[ "$SUPABASE_URL" =~ ^https://[A-Za-z0-9.-]+$ ]]; then
+            echo "::error::SUPABASE_URL tidak valid. Gunakan https://<project-ref>.supabase.co tanpa path."
+            exit 1
+          fi
+
+          echo "SUPABASE_URL length: ${#SUPABASE_URL}"
+          echo "CRON_SECRET length: ${#CRON_SECRET}"
 
           response_file="$(mktemp)"
           if ! status=$(curl --silent --show-error \
