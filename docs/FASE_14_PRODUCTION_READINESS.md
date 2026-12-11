@@ -45,7 +45,7 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 | --- | --- |
 | `npm run typecheck` | Lulus |
 | `npm run lint` | Lulus |
-| `npm test` | 74 test, 12 file, lulus |
+| `npm test` | 78 test, 12 file, lulus |
 | `npm run build` | Lulus |
 | `npm audit --omit=dev` | 0 kerentanan |
 | `npm run test:e2e` (produksi Cloudflare Pages) | 13 langkah, 0 console error, 0 respons gagal |

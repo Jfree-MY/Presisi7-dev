@@ -11,6 +11,7 @@ import {
   Keyboard,
   LockKeyhole,
   ScanLine,
+  SwitchCamera,
   Unplug,
   XCircle,
 } from "lucide-react";
@@ -24,7 +25,7 @@ import {
   type StoredDevice,
 } from "../../lib/device";
 import type { Database } from "../../lib/database.types";
-import { selectPreferredCamera, type CameraOption } from "./camera";
+import { pickNextCamera, selectPreferredCamera, type CameraOption } from "./camera";
 import { normalizeScannedToken } from "./token";
 
 type AppRole = Database["public"]["Enums"]["app_role"];
@@ -217,7 +218,7 @@ export function ScannerPage() {
     }
   };
 
-  const startCamera = async () => {
+  const startCamera = async (cameraOverride?: CameraOption | null) => {
     if (scannerRef.current || !device) return;
 
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
@@ -239,7 +240,7 @@ export function ScannerPage() {
         throw new Error("Tidak ada kamera yang terdeteksi.");
       }
       // Labels are often empty until camera permission has been granted.
-      if (available.every((camera) => !camera.label)) {
+      if (available.length <= 1 || available.every((camera) => !camera.label)) {
         const stream = await navigator.mediaDevices.getUserMedia({ video: true });
         stream.getTracks().forEach((track) => track.stop());
         available = await Html5Qrcode.getCameras();
@@ -247,10 +248,9 @@ export function ScannerPage() {
       if (!mountedRef.current) return;
       setCameras(available);
 
-      const preferredCamera = selectPreferredCamera(
-        available,
-        selectedCameraId || readStoredCameraId(),
-      );
+      const preferredCamera =
+        cameraOverride ??
+        selectPreferredCamera(available, selectedCameraId || readStoredCameraId());
       if (!preferredCamera) {
         throw new Error("Kamera tidak tersedia.");
       }
@@ -320,6 +320,14 @@ export function ScannerPage() {
           : "resolusi tidak diketahui";
       setCameraInfo(`${preferredCamera.label || "Kamera"} · ${resolution}`);
 
+      // Some mobile browsers only reveal all cameras after the first stream.
+      try {
+        const refreshed = await Html5Qrcode.getCameras();
+        if (refreshed.length > available.length) setCameras(refreshed);
+      } catch {
+        // Camera enumeration can fail while a stream is active; keep the list.
+      }
+
       cameraActiveRef.current = true;
       setCameraActive(true);
       setScanHint("Kamera aktif. Arahkan kartu QR ke dalam bingkai sampai terdeteksi.");
@@ -347,6 +355,24 @@ export function ScannerPage() {
     setCameraInfo(null);
     clearScanHintTimer();
     await stopCameraInstance();
+  };
+
+  const switchCamera = async () => {
+    if (isProcessing || cameras.length < 2) return;
+    const next = pickNextCamera(cameras, selectedCameraId);
+    if (!next) return;
+
+    setSelectedCameraId(next.id);
+    try {
+      window.localStorage.setItem(CAMERA_STORAGE_KEY, next.id);
+    } catch {
+      // Storage can be unavailable in private mode.
+    }
+
+    if (cameraActive) {
+      await stopCamera();
+      await startCamera(next);
+    }
   };
 
   const processToken = async (rawToken: string, source: "camera" | "manual") => {
@@ -656,16 +682,23 @@ export function ScannerPage() {
                   id="scanner-camera"
                   value={selectedCameraId}
                   onChange={(event) => {
-                    const next = event.target.value;
-                    setSelectedCameraId(next);
+                    const nextId = event.target.value;
+                    const next = cameras.find((camera) => camera.id === nextId) ?? null;
+                    setSelectedCameraId(nextId);
                     try {
-                      if (next) window.localStorage.setItem(CAMERA_STORAGE_KEY, next);
+                      if (nextId) window.localStorage.setItem(CAMERA_STORAGE_KEY, nextId);
                       else window.localStorage.removeItem(CAMERA_STORAGE_KEY);
                     } catch {
                       // Storage can be unavailable in private mode.
                     }
+                    if (cameraActive) {
+                      void (async () => {
+                        await stopCamera();
+                        await startCamera(next);
+                      })();
+                    }
                   }}
-                  disabled={cameraActive || isProcessing}
+                  disabled={isProcessing}
                 >
                   <option value="">Otomatis</option>
                   {cameras.map((camera) => (
@@ -693,6 +726,15 @@ export function ScannerPage() {
                 />
                 Mode kompatibilitas (nonaktifkan deteksi native)
               </label>
+
+              <button
+                type="button"
+                className="button-quiet button-compact"
+                onClick={() => void switchCamera()}
+                disabled={cameras.length < 2 || isProcessing}
+              >
+                <SwitchCamera size={14} aria-hidden="true" /> Ganti kamera
+              </button>
 
               <button
                 type="button"

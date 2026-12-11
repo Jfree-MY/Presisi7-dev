@@ -7,6 +7,8 @@ Status per 12 Desember 2026. Perbaikan untuk webcam yang menampilkan preview tet
 ### Perubahan
 
 - **Pemilih kamera** di halaman scanner. Pilihan disimpan di `localStorage` dan dipakai lagi pada kunjungan berikutnya.
+- Tombol **Ganti kamera** untuk berpindah depan/belakang, termasuk saat kamera sedang aktif (stream dihentikan lalu dimulai ulang).
+- Daftar kamera diperbarui setelah stream pertama aktif; beberapa browser ponsel baru menampilkan semua kamera setelah izin diberikan.
 - Pemilihan default tidak lagi memakai kamera terakhir. Kamera virtual (OBS, Snap, ManyCam, DroidCam, Iriun, dsb.) dilewati bila ada kamera fisik.
 - Izin kamera diminta lebih dulu bila label perangkat masih kosong.
 - `qrbox` responsif (~70% sisi terpendek) dan `aspectRatio: 1` dihapus.
@@ -20,10 +22,11 @@ Status per 12 Desember 2026. Perbaikan untuk webcam yang menampilkan preview tet
 
 1. Pastikan situs dibuka lewat HTTPS atau `localhost`.
 2. Pilih kamera yang benar; hindari kamera virtual.
-3. Aktifkan **Mode kompatibilitas**, lalu mulai kamera lagi.
-4. Tutup Zoom/Teams/OBS yang memakai kamera.
-5. Dekatkan kartu sampai QR memenuhi bingkai dan fokus.
-6. Jika tetap gagal, coba browser lain (Chrome/Edge) dan kamera lain.
+3. Di ponsel, gunakan tombol **Ganti kamera** untuk berpindah depan/belakang saat kamera aktif. Dropdown kamera juga bisa dipakai; memilih kamera akan menghentikan dan memulai ulang stream.
+4. Aktifkan **Mode kompatibilitas**, lalu mulai kamera lagi.
+5. Tutup Zoom/Teams/OBS yang memakai kamera.
+6. Dekatkan kartu sampai QR memenuhi bingkai dan fokus.
+7. Jika tetap gagal, coba browser lain (Chrome/Edge) dan kamera lain.
 
 ## Scanner USB HID
 
