@@ -53,6 +53,26 @@ Tindak lanjut:
 
 Workflow `.github/workflows/alpa-scheduler.yml` sekarang hanya memiliki `workflow_dispatch` (tanpa jadwal). Gunakan hanya bila perlu menjalankan job dari luar Supabase. Workflow itu memanggil Edge Function `mark-daily-alpa` dengan `x-cron-secret`, jadi `CRON_SECRET` di GitHub dan Supabase harus tetap sama.
 
+## Pembersihan berkala
+
+Job `presisi7-maintenance-cleanup` berjalan setiap Minggu 03:00 UTC:
+
+```sql
+select cron.schedule(
+  'presisi7-maintenance-cleanup',
+  '0 3 * * 0',
+  'select presisi7_private.run_maintenance_cleanup();'
+);
+```
+
+Retensi:
+- `idempotency_keys`: 30 hari
+- `rate_limits`: 7 hari
+- `job_runs`: 180 hari
+- `device_pairings`: pairing kedaluwarsa/terpakai lebih dari 30 hari
+
+Uji `supabase/tests/database/maintenance_cleanup_smoke.sql` menyisipkan data lama, menjalankan fungsi, dan memastikan keempat tabel dibersihkan.
+
 ## Menonaktifkan sementara
 
 ```sql

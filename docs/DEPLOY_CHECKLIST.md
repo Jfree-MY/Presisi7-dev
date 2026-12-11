@@ -63,8 +63,9 @@ Pastikan `consoleErrors` kosong dan `failedResponses` kosong. Jalankan `P7_E2E_M
    - Kolom `profiles.must_change_password` ada, dan `authenticated` memiliki grant `SELECT` untuk kolom itu.
    - RPC `rpc_mark_password_changed` ada dan hanya dapat dieksekusi `authenticated`.
    - Ekstensi `pg_cron` aktif dan `cron.job` memuat `presisi7-daily-alpa` dengan jadwal `*/15 * * * *` dan `active = true`.
+   - `cron.job` juga memuat `presisi7-maintenance-cleanup` dengan jadwal `0 3 * * 0` dan `active = true`.
    - Security Advisor tidak menampilkan temuan level `ERROR`.
-5. Jalankan `schema_invariants.sql`, `school_settings_smoke.sql`, `notifications_smoke.sql`, dan `password_change_smoke.sql`. Semuanya berjalan di dalam transaksi dan diakhiri rollback, jadi tidak mengubah data.
+5. Jalankan `schema_invariants.sql`, `school_settings_smoke.sql`, `notifications_smoke.sql`, `password_change_smoke.sql`, dan `maintenance_cleanup_smoke.sql`. Semuanya berjalan di dalam transaksi dan diakhiri rollback, jadi tidak mengubah data.
 
 ## 3. Edge Function
 

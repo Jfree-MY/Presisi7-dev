@@ -77,6 +77,7 @@ Migrasi yang sudah diterapkan pada **Presisi7-dev**:
 - `0041_security_hardening.sql`
 - `0042_force_password_change.sql`
 - `0043_supabase_alpa_scheduler.sql`
+- `0044_maintenance_cleanup.sql`
 
 `supabase db reset` harus dijalankan pada database development kosong. Jangan menjalankan reset pada production. Migration yang telah diterapkan di production tidak boleh diedit; buat migration baru.
 
@@ -110,6 +111,7 @@ supabase db query --linked --file supabase/tests/database/requests_reports_smoke
 supabase db query --linked --file supabase/tests/database/school_settings_smoke.sql
 supabase db query --linked --file supabase/tests/database/notifications_smoke.sql
 supabase db query --linked --file supabase/tests/database/password_change_smoke.sql
+supabase db query --linked --file supabase/tests/database/maintenance_cleanup_smoke.sql
 ```
 
 Workflow `.github/workflows/ci.yml` menjalankan `typecheck`, `lint`, `test`, dan `build` otomatis pada push ke `main` dan pull request.

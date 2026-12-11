@@ -68,6 +68,10 @@ Tindak lanjut:
 - Tidak ada baris baru beberapa jam pada hari sekolah → cek `cron.job` (`active = true`), `cron.job_run_details`, dan pastikan ekstensi `pg_cron` aktif.
 - Alpa tidak terbentuk padahal hari sekolah → pastikan kalender tidak menandai hari itu `holiday`/`no_school` dan jadwal kelas aktif.
 
+### Pembersihan tabel operasional
+
+Job `presisi7-maintenance-cleanup` berjalan Minggu 03:00 UTC dan menghapus `idempotency_keys` > 30 hari, `rate_limits` > 7 hari, `job_runs` > 180 hari, serta pairing kedaluwarsa > 30 hari. Detail di `docs/FASE_17_SUPABASE_CRON.md`.
+
 Uji manual dari mesin lokal:
 
 ```powershell
