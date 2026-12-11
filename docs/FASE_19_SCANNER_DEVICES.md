@@ -11,6 +11,7 @@ Status per 12 Desember 2026. Perbaikan untuk webcam yang menampilkan preview tet
 - Jika browser ponsel hanya melaporkan satu kamera, tombol yang sama memakai `facingMode` (`environment`/`user`) sebagai fallback.
 - Daftar kamera diperbarui setelah stream pertama aktif; beberapa browser ponsel baru menampilkan semua kamera setelah izin diberikan.
 - Pemilihan default tidak lagi memakai kamera terakhir. Kamera virtual (OBS, Snap, ManyCam, DroidCam, Iriun, dsb.) dilewati bila ada kamera fisik.
+- **Penting:** `html5-qrcode` mengabaikan argumen `cameraId` bila `config.videoConstraints` diisi. Karena itu `deviceId`/`facingMode` sekarang dimasukkan langsung ke `videoConstraints`, sehingga pilihan kamera benar-benar dipakai oleh browser.
 - Izin kamera diminta lebih dulu bila label perangkat masih kosong.
 - `qrbox` responsif (~70% sisi terpendek) dan `aspectRatio: 1` dihapus.
 - Video tidak lagi memakai `object-fit: cover` + `max-height`, sehingga area scan sejajar dengan gambar.

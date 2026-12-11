@@ -285,12 +285,19 @@ export function ScannerPage() {
       });
       scannerRef.current = scanner;
       const cameraInput = requestedFacing
+        ? { facingMode: { ideal: requestedFacing } }
+        : preferredCamera!.id;
+      const videoConstraints: MediaTrackConstraints = requestedFacing
         ? {
             facingMode: { ideal: requestedFacing },
             width: { ideal: 1280 },
             height: { ideal: 720 },
           }
-        : preferredCamera!.id;
+        : {
+            deviceId: { exact: preferredCamera!.id },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          };
       await scanner.start(
         cameraInput,
         {
@@ -300,10 +307,7 @@ export function ScannerPage() {
             const size = Math.max(180, Math.round(min * 0.7));
             return { width: size, height: size };
           },
-          videoConstraints: {
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          },
+          videoConstraints,
         },
         (decodedText) => {
           if (processingRef.current) return;
