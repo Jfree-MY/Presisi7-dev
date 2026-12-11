@@ -43,7 +43,7 @@ Pastikan `consoleErrors` kosong dan `failedResponses` kosong. Jalankan `P7_E2E_M
 
 ## 2. Database
 
-1. Pastikan backup terbaru tersedia sebelum migrasi produksi.
+1. Pastikan backup terbaru tersedia sebelum migrasi produksi. Prosedur lengkap: `docs/BACKUP_RESTORE.md`.
 2. Cek migrasi yang belum diterapkan:
    ```powershell
    npx supabase migration list --linked

@@ -57,7 +57,7 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 
 ## Langkah manual yang tersisa
 
-1. Siapkan backup database sesuai paket Supabase (lihat `docs/DEPLOY_CHECKLIST.md`).
+1. Backup pertama sudah dibuat dan diuji restore (lihat `docs/BACKUP_RESTORE.md`). Jadwalkan backup rutin bulanan dan simpan di luar repo.
 2. Deploy ulang Edge Function setiap kali kodenya berubah.
 3. Deploy ulang frontend dengan `npx wrangler pages deploy dist --project-name presisi7 --branch main` setiap ada perubahan.
 4. Tinjau `job_runs` dan audit secara berkala untuk memastikan scheduler tetap berjalan.
