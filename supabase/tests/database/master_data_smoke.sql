@@ -64,6 +64,11 @@ begin
   end if;
 
   v_res := public.rpc_create_class(v_year_id, 'XI Uji', 11, v_wali, gen_random_uuid());
+  if v_res->>'code' <> 'CONFLICT' then
+    raise exception 'Homeroom teacher must not lead two classes: %', v_res;
+  end if;
+
+  v_res := public.rpc_create_class(v_year_id, 'XI Uji', 11, null, gen_random_uuid());
   if not coalesce((v_res->>'success')::boolean, false) then
     raise exception 'Second class create failed: %', v_res;
   end if;

@@ -1,4 +1,4 @@
-# Presisi7 — Fase 1 Foundation
+# Presisi7 — Sistem Presensi Sekolah
 
 Baseline implementasi mengikuti **PRD Presisi7 v2.0.0**. Keputusan DEC-01 sampai DEC-06 disetujui dengan rekomendasi default PRD:
 
@@ -59,16 +59,35 @@ Migrasi yang sudah diterapkan pada **Presisi7-dev**:
 - `0023_rpc_calendar.sql`
 - `0024_fix_holiday_count.sql`
 - `0025_rpc_qr_status.sql`
+- `0026_rpc_requests_and_reports.sql`
+- `0027_rpc_daily_monthly_reports.sql`
+- `0028_account_model.sql`
+- `0029_account_management.sql`
+- `0030_student_account_active.sql`
+- `0031_account_delete.sql`
+- `0032_student_purge.sql`
+- `0033_student_account_filters.sql`
+- `0034_class_edit_members.sql`
+- `0035_class_integrity_rules.sql`
+- `0036_student_request_today_only.sql`
+- `0037_request_review_and_filters.sql`
+- `0038_school_settings.sql`
+- `0039_notifications.sql`
+- `0040_notification_recipients.sql`
+- `0041_security_hardening.sql`
+- `0042_force_password_change.sql`
 
 `supabase db reset` harus dijalankan pada database development kosong. Jangan menjalankan reset pada production. Migration yang telah diterapkan di production tidak boleh diedit; buat migration baru.
 
 ## Status implementasi
 
-**Selesai dan terverifikasi:** struktur Vite/React, strict TypeScript config, query provider, Supabase client bertipe (`src/lib/database.types.ts`), auth session provider, route guards, halaman konfigurasi/login awal, AppShell dengan logo utama Presisi7 dan navigasi mobile, dashboard berbasis data nyata, halaman Data Master (tahun ajaran, wali kelas, kelas, siswa), edit siswa termasuk pindah kelas, jadwal per kelas dan default sekolah, kalender sekolah dengan libur akhir pekan otomatis dan libur custom, kartu QR ukuran CR80 85,6 × 53,98 mm dengan identitas SMK Negeri 7 Pandeglang, cetak PDF A4 individu dan massal per kelas, pengelolaan perangkat dengan pairing code, pasang browser, rotasi secret, dan cabut perangkat, scanner kamera dan input token manual dengan feedback hasil scan, pembuatan akun wali kelas lewat Edge Function, impor wali kelas dan siswa dari `.xlsx`, filter siswa per kelas, pagination 30/50/100, hapus kelas/wali/siswa termasuk hapus siswa massal, design tokens, konfigurasi Supabase, migrasi 0001–0025, invariant SQL, smoke test RPC, RLS matrix keenam role, Edge Functions `scan-qr`/`admin-create-user`/`mark-daily-alpa`, dan Storage policies. Profil admin pertama sudah di-bootstrap untuk akun `jefri@presisi7.com`.
+**Selesai dan terverifikasi:** struktur Vite/React, strict TypeScript, Supabase client bertipe, auth session provider, route guards, AppShell dengan navigasi mobile, dashboard, Data Master (tahun ajaran, wali kelas, kelas, siswa), edit/pindah kelas siswa, jadwal, kalender, kartu QR dan cetak PDF, pengelolaan perangkat dengan pairing, scanner kamera dan input token, akun wali kelas dan siswa lewat Edge Function, impor `.xlsx`, filter dan pagination, hapus kelas/wali/siswa massal, portal siswa, pengajuan izin/sakit dengan filter admin, audit log, pengaturan sekolah beraudit, presensi manual/koreksi, notifikasi in-app realtime, kebijakan password dan pemeriksaan HaveIBeenPwned, kewajiban ganti password sementara saat login pertama, pemuatan bundle bertahap per halaman, serta penanganan error dan pemulihan chunk setelah deploy.
 
 **Kontrak RPC:** lihat [`docs/FASE_2_RPC_CONTRACT.md`](docs/FASE_2_RPC_CONTRACT.md).
 
-**Belum dinyatakan selesai:** scheduler eksternal cron alpa, portal siswa, pengajuan izin, laporan, dan modul fase 5–6.
+**Dokumentasi fase:** [`DEPLOY_CHECKLIST.md`](docs/DEPLOY_CHECKLIST.md), [`OPERASIONAL.md`](docs/OPERASIONAL.md), [`FASE_14_PRODUCTION_READINESS.md`](docs/FASE_14_PRODUCTION_READINESS.md), dan catatan per fase `docs/FASE_*.md`.
+
+**Sisa sebelum produksi:** langkah manual di [`docs/DEPLOY_CHECKLIST.md`](docs/DEPLOY_CHECKLIST.md), terutama menyetel **Minimum password length = 8** di dashboard Supabase. Leaked Password Protection native bersifat opsional karena hanya tersedia di paket Pro; penggantinya sudah ada di aplikasi. Tidak ada fitur inti yang belum diimplementasikan.
 
 ## Pemeriksaan lokal
 
@@ -77,6 +96,7 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+npm audit --omit=dev
 supabase db query --linked --file supabase/tests/database/schema_invariants.sql
 supabase db query --linked --file supabase/tests/database/rls_matrix.sql
 supabase db query --linked --file supabase/tests/database/fase2_rpc_smoke.sql
@@ -84,11 +104,19 @@ supabase db query --linked --file supabase/tests/database/master_data_smoke.sql
 supabase db query --linked --file supabase/tests/database/staff_delete_import_smoke.sql
 supabase db query --linked --file supabase/tests/database/schedule_smoke.sql
 supabase db query --linked --file supabase/tests/database/calendar_smoke.sql
+supabase db query --linked --file supabase/tests/database/daily_monthly_reports_smoke.sql
+supabase db query --linked --file supabase/tests/database/requests_reports_smoke.sql
+supabase db query --linked --file supabase/tests/database/school_settings_smoke.sql
+supabase db query --linked --file supabase/tests/database/notifications_smoke.sql
+supabase db query --linked --file supabase/tests/database/password_change_smoke.sql
 ```
+
+Workflow `.github/workflows/ci.yml` menjalankan `typecheck`, `lint`, `test`, dan `build` otomatis pada push ke `main` dan pull request.
 
 UI smoke test memakai Chrome yang sudah terpasang dan dev server yang berjalan:
 
 ```powershell
+$env:P7_TEST_EMAIL = '<email akun uji>'
 $env:P7_TEST_PASSWORD = '<password akun uji>'
 node scripts/e2e-smoke.mjs
 ```

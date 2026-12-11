@@ -264,10 +264,10 @@ begin
     raise exception 'Piket must not create izin: %', v_res;
   end if;
 
-  -- Student submits a request; overlap is rejected.
-  perform set_config('request.jwt.claims', json_build_object('sub', v_siswa_a_user, 'role', 'authenticated')::text, true);
+  -- Student B submits today's request; overlap is rejected.
+  perform set_config('request.jwt.claims', json_build_object('sub', v_siswa_b_user, 'role', 'authenticated')::text, true);
   v_res := public.rpc_submit_attendance_request(
-    v_siswa_a, 'izin', v_today + 1, v_today + 2, 'Keperluan keluarga', null, gen_random_uuid()
+    v_siswa_b, 'izin', v_today, v_today, 'Keperluan keluarga', null, gen_random_uuid()
   );
   if not coalesce((v_res->>'success')::boolean, false) then
     raise exception 'Submit request failed: %', v_res;
@@ -275,7 +275,7 @@ begin
   v_request_id := (v_res->'data'->>'request_id')::uuid;
 
   v_res := public.rpc_submit_attendance_request(
-    v_siswa_a, 'izin', v_today + 1, v_today + 2, 'Keperluan keluarga', null, gen_random_uuid()
+    v_siswa_b, 'izin', v_today, v_today, 'Keperluan keluarga', null, gen_random_uuid()
   );
   if v_res->>'code' <> 'CONFLICT' then
     raise exception 'Overlapping request must be rejected: %', v_res;
@@ -285,7 +285,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
   v_res := public.rpc_review_attendance_request(v_request_id, 'approved', 'Disetujui admin', gen_random_uuid());
   if not coalesce((v_res->>'success')::boolean, false)
-     or (v_res->'data'->>'applied_count')::integer <> 2 then
+     or (v_res->'data'->>'applied_count')::integer <> 1 then
     raise exception 'Approval failed: %', v_res;
   end if;
 
@@ -294,17 +294,13 @@ begin
     raise exception 'Double review must be rejected: %', v_res;
   end if;
 
-  -- Existing hadir is skipped during approval.
-  perform public.rpc_manual_or_correct_attendance(
-    v_siswa_b, v_today + 1, 'hadir', 'Input manual uji', now(), null, gen_random_uuid()
-  );
-
-  perform set_config('request.jwt.claims', json_build_object('sub', v_siswa_b_user, 'role', 'authenticated')::text, true);
+  -- Existing bolos is skipped during approval.
+  perform set_config('request.jwt.claims', json_build_object('sub', v_siswa_a_user, 'role', 'authenticated')::text, true);
   v_res := public.rpc_submit_attendance_request(
-    v_siswa_b, 'sakit', v_today + 1, v_today + 1, 'Surat keterangan sakit', null, gen_random_uuid()
+    v_siswa_a, 'sakit', v_today, v_today, 'Surat keterangan sakit', null, gen_random_uuid()
   );
   if not coalesce((v_res->>'success')::boolean, false) then
-    raise exception 'Submit request B failed: %', v_res;
+    raise exception 'Submit request A failed: %', v_res;
   end if;
   v_request_id := (v_res->'data'->>'request_id')::uuid;
 

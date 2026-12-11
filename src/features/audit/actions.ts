@@ -21,7 +21,9 @@ export const auditActionLabels: Record<string, string> = {
   "attendance.check_in": "Scan masuk",
   "attendance.check_out": "Scan pulang",
   "attendance.manual": "Absensi manual",
+  "attendance.manual_entry": "Absensi manual",
   "attendance.correct": "Koreksi absensi",
+  "attendance.correction": "Koreksi absensi",
   "attendance.bolos": "Penetapan bolos",
   "attendance.auto_alpa": "Alpa otomatis",
   "attendance_request.submit": "Pengajuan izin/sakit",
@@ -37,6 +39,7 @@ export const auditActionLabels: Record<string, string> = {
   "calendar.weekend_remove": "Hari akhir pekan dihapus",
   "calendar.holiday_save": "Hari libur disimpan",
   "calendar.delete": "Entri kalender dihapus",
+  "school_settings.update": "Pengaturan sekolah diperbarui",
 };
 
 export type AuditActionGroup = {
@@ -78,7 +81,9 @@ export const auditActionGroups: AuditActionGroup[] = [
       "attendance.check_in",
       "attendance.check_out",
       "attendance.manual",
+      "attendance.manual_entry",
       "attendance.correct",
+      "attendance.correction",
       "attendance.bolos",
       "attendance.auto_alpa",
       "attendance_request.submit",
@@ -105,6 +110,10 @@ export const auditActionGroups: AuditActionGroup[] = [
       "calendar.holiday_save",
       "calendar.delete",
     ],
+  },
+  {
+    label: "Sistem",
+    actions: ["school_settings.update"],
   },
 ];
 

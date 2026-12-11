@@ -5,12 +5,16 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { Modal } from "../../components/ui/modal";
 import { invokeEdgeFunction } from "../../lib/functions";
+import { evaluatePassword, MIN_PASSWORD_LENGTH } from "../../lib/password-policy";
 
 const schema = z.object({
   nis: z.string().trim().min(1, "NIS wajib diisi.").max(40, "Maksimal 40 karakter."),
   full_name: z.string().trim().min(2, "Minimal 2 karakter.").max(160, "Maksimal 160 karakter."),
   gender: z.enum(["", "L", "P"]),
-  password: z.string().min(6, "Minimal 6 karakter.").max(72, "Maksimal 72 karakter."),
+  password: z
+    .string()
+    .min(MIN_PASSWORD_LENGTH, `Minimal ${MIN_PASSWORD_LENGTH} karakter.`)
+    .max(72, "Maksimal 72 karakter."),
 });
 
 type Values = z.infer<typeof schema>;
@@ -30,6 +34,7 @@ type Props = {
 export function StudentAccountDialog({ open, onClose, onCreated }: Props) {
   const queryClient = useQueryClient();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [isChecking, setIsChecking] = useState(false);
   const { register, handleSubmit, reset, formState: { errors } } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { nis: "", full_name: "", gender: "", password: "" },
@@ -38,6 +43,7 @@ export function StudentAccountDialog({ open, onClose, onCreated }: Props) {
   useEffect(() => {
     if (open) {
       setServerError(null);
+      setIsChecking(false);
       reset({ nis: "", full_name: "", gender: "", password: "" });
     }
   }, [open, reset]);
@@ -81,9 +87,22 @@ export function StudentAccountDialog({ open, onClose, onCreated }: Props) {
     >
       <form
         className="form-grid"
-        onSubmit={handleSubmit((values) => {
+        onSubmit={handleSubmit(async (values) => {
           setServerError(null);
-          mutation.mutate(values);
+          setIsChecking(true);
+          try {
+            const evaluation = await evaluatePassword(values.password, {
+              nis: values.nis,
+              fullName: values.full_name,
+            });
+            if (!evaluation.ok) {
+              setServerError(evaluation.message);
+              return;
+            }
+            mutation.mutate(values);
+          } finally {
+            setIsChecking(false);
+          }
         })}
       >
         <div className="form-field">
@@ -106,14 +125,14 @@ export function StudentAccountDialog({ open, onClose, onCreated }: Props) {
         </div>
         <div className="form-field form-field-full">
           <label className="field-label" htmlFor="student-account-password">Password awal</label>
-          <input id="student-account-password" type="text" autoComplete="new-password" placeholder="Minimal 6 karakter" {...register("password")} aria-invalid={Boolean(errors.password)} />
+          <input id="student-account-password" type="text" autoComplete="new-password" placeholder={`Minimal ${MIN_PASSWORD_LENGTH} karakter`} {...register("password")} aria-invalid={Boolean(errors.password)} />
           {errors.password ? <span className="field-error">{errors.password.message}</span> : null}
         </div>
         {serverError ? <p className="alert-error form-field-full" role="alert">{serverError}</p> : null}
         <div className="modal-actions form-field-full">
           <button type="button" className="button-quiet" onClick={onClose}>Batal</button>
-          <button type="submit" className="button-primary" disabled={mutation.isPending}>
-            {mutation.isPending ? "Membuat akun..." : "Buat akun siswa"}
+          <button type="submit" className="button-primary" disabled={mutation.isPending || isChecking}>
+            {mutation.isPending ? "Membuat akun..." : isChecking ? "Memeriksa password..." : "Buat akun siswa"}
           </button>
         </div>
       </form>

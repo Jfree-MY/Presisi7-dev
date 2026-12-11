@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { useEffect, useState, Suspense } from "react";
+import { NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   BarChart3,
@@ -16,11 +16,15 @@ import {
   MonitorSmartphone,
   QrCode,
   ScanLine,
+  Settings,
+  UserRound,
   X,
 } from "lucide-react";
 import { useAuth } from "../../app/auth-provider";
 import { getSupabase } from "../../lib/supabase";
 import type { AppRole } from "../../features/master-data/queries";
+import { NotificationBell } from "../../features/notifications/notification-bell";
+import { PageFallback } from "./page-fallback";
 
 const roleLabels: Record<AppRole, string> = {
   admin: "Admin",
@@ -44,6 +48,12 @@ const navItems: NavItem[] = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: [...allStaff, "wali_kelas"] },
   { to: "/portal", label: "Portal saya", icon: GraduationCap, roles: ["siswa"] },
   { to: "/akun", label: "Akun", icon: KeyRound, roles: ["admin"] },
+  {
+    to: "/akun-saya",
+    label: "Akun saya",
+    icon: UserRound,
+    roles: ["admin", "kepala_sekolah", "petugas_tu", "petugas_piket", "wali_kelas"],
+  },
   { to: "/scan", label: "Scanner", icon: ScanLine, roles: ["admin", "petugas_tu", "petugas_piket"] },
   { to: "/pengajuan", label: "Pengajuan", icon: ClipboardCheck, roles: ["admin", "petugas_tu", "wali_kelas", "siswa"] },
   { to: "/tahun-ajaran", label: "Tahun ajaran", icon: CalendarRange, roles: ["admin", "petugas_tu"] },
@@ -52,6 +62,7 @@ const navItems: NavItem[] = [
   { to: "/kalender", label: "Kalender", icon: CalendarDays, roles: ["admin", "petugas_tu"] },
   { to: "/qr", label: "QR siswa", icon: QrCode, roles: ["admin", "petugas_tu"] },
   { to: "/perangkat", label: "Perangkat", icon: MonitorSmartphone, roles: ["admin", "petugas_tu"] },
+  { to: "/pengaturan", label: "Pengaturan", icon: Settings, roles: ["admin"] },
   { to: "/laporan", label: "Laporan", icon: BarChart3, roles: ["admin", "kepala_sekolah", "petugas_tu", "wali_kelas"] },
   { to: "/audit", label: "Audit", icon: History, roles: ["admin", "petugas_tu"] },
 ];
@@ -60,6 +71,8 @@ const breadcrumbLabels: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/portal": "Portal saya",
   "/akun": "Akun",
+  "/akun-saya": "Akun saya",
+  "/ganti-password": "Ganti kata sandi",
   "/scan": "Scanner",
   "/pengajuan": "Pengajuan",
   "/tahun-ajaran": "Tahun ajaran",
@@ -68,6 +81,7 @@ const breadcrumbLabels: Record<string, string> = {
   "/kalender": "Kalender",
   "/qr": "QR siswa",
   "/perangkat": "Perangkat",
+  "/pengaturan": "Pengaturan",
   "/laporan": "Laporan",
   "/audit": "Audit",
 };
@@ -75,6 +89,7 @@ const breadcrumbLabels: Record<string, string> = {
 type Me = {
   fullName: string | null;
   role: AppRole | null;
+  mustChangePassword: boolean;
 };
 
 export function AppShell() {
@@ -88,7 +103,11 @@ export function AppShell() {
     queryFn: async (): Promise<Me> => {
       const client = getSupabase();
       const [profileResult, roleResult] = await Promise.all([
-        client.from("profiles").select("id,full_name").eq("id", user?.id ?? "").maybeSingle(),
+        client
+          .from("profiles")
+          .select("id,full_name,must_change_password")
+          .eq("id", user?.id ?? "")
+          .maybeSingle(),
         client.rpc("get_my_role"),
       ]);
       if (profileResult.error) throw profileResult.error;
@@ -96,6 +115,7 @@ export function AppShell() {
       return {
         fullName: profileResult.data?.full_name ?? null,
         role: (roleResult.data ?? null) as AppRole | null,
+        mustChangePassword: profileResult.data?.must_change_password ?? false,
       };
     },
   });
@@ -129,8 +149,13 @@ export function AppShell() {
     ? navItems.filter((item) => item.roles.includes(me.role as AppRole))
     : navItems.filter((item) => item.to === "/dashboard");
 
+  if (me?.mustChangePassword && location.pathname !== "/ganti-password") {
+    return <Navigate to="/ganti-password" replace />;
+  }
+
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">Lewati ke konten utama</a>
       {navOpen ? (
         <button
           type="button"
@@ -192,6 +217,7 @@ export function AppShell() {
           </div>
           <div className="topbar-actions">
             <span className="environment-pill"><i aria-hidden="true" /> Development</span>
+            <NotificationBell />
             <div className="profile-chip">
               <div className="avatar" aria-hidden="true">{initial}</div>
               <div className="profile-meta">
@@ -209,7 +235,11 @@ export function AppShell() {
             </button>
           </div>
         </header>
-        <main className="main-workspace"><Outlet /></main>
+        <main className="main-workspace" id="main-content" tabIndex={-1}>
+          <Suspense fallback={<PageFallback />}>
+            <Outlet />
+          </Suspense>
+        </main>
       </div>
     </div>
   );

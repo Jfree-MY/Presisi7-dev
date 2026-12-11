@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate } from "react-router-dom";
 import {
@@ -14,7 +14,6 @@ import { getSupabase } from "../../lib/supabase";
 import { unwrapRpc } from "../../lib/rpc";
 import { useSchoolFormula } from "../../lib/school-settings";
 import { useMasterData } from "../master-data/queries";
-import { TrendChart } from "./trend-chart";
 import {
   addDays,
   buildTrendPoints,
@@ -22,6 +21,10 @@ import {
   summarizeTrend,
   type TrendRow,
 } from "./trend";
+
+const TrendChart = lazy(() =>
+  import("./trend-chart").then((module) => ({ default: module.TrendChart })),
+);
 
 const dayFormatter = new Intl.DateTimeFormat("id-ID", {
   weekday: "long",
@@ -205,10 +208,14 @@ export function DashboardPage() {
                     ) : null}
                     .
                   </p>
-                  <TrendChart
-                    points={trendPoints}
-                    label={`Grafik persentase kehadiran ${trendDays} hari terakhir, ${trendSummary.recordedDays} hari memiliki catatan.`}
-                  />
+                  <Suspense
+                    fallback={<div className="trend-chart trend-chart-loading">Memuat grafik...</div>}
+                  >
+                    <TrendChart
+                      points={trendPoints}
+                      label={`Grafik persentase kehadiran ${trendDays} hari terakhir, ${trendSummary.recordedDays} hari memiliki catatan.`}
+                    />
+                  </Suspense>
                 </>
               )}
             </section>

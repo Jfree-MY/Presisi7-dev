@@ -2,6 +2,7 @@
 import {
   AlertTriangle,
   CalendarDays,
+  CheckCircle2,
   Download,
   FileSpreadsheet,
   FileText,
@@ -10,8 +11,11 @@ import {
 import {
   fetchDailyReport,
   useDailyReport,
+  type DailyReportRow,
   type ReportClass,
 } from "./queries";
+import { ManualAttendanceDialog } from "./manual-attendance-dialog";
+import { canManageAttendance } from "./manual-attendance";
 import { downloadXls } from "./export";
 import type { XlsColumnTint } from "./export";
 import { exportDailyPdf } from "./pdf";
@@ -21,14 +25,16 @@ import {
   jakartaToday,
   statusLabels,
 } from "./status";
+import type { AppRole } from "../master-data/queries";
 
 type Props = {
   classes: ReportClass[];
+  role: AppRole;
 };
 
 const SCHOOL_NAME = "SMK Negeri 7 Pandeglang";
 
-export function DailyReport({ classes }: Props) {
+export function DailyReport({ classes, role }: Props) {
   const [date, setDate] = useState(jakartaToday);
   const [classId, setClassId] = useState("");
   const [search, setSearch] = useState("");
@@ -36,6 +42,11 @@ export function DailyReport({ classes }: Props) {
   const [isExporting, setIsExporting] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [selectedRow, setSelectedRow] = useState<DailyReportRow | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const canManage = canManageAttendance(role);
+  const piketTodayOnly = role === "petugas_piket" && date !== jakartaToday();
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
@@ -231,6 +242,11 @@ export function DailyReport({ classes }: Props) {
       ) : null}
 
       {exportError ? <p className="alert-error" role="alert">{exportError}</p> : null}
+      {notice ? (
+        <p className="alert-success" role="status">
+          <CheckCircle2 size={16} aria-hidden="true" /> {notice}
+        </p>
+      ) : null}
 
       {reportQuery.isError ? (
         <div className="panel inline-error" role="alert">
@@ -309,6 +325,7 @@ export function DailyReport({ classes }: Props) {
                       <th scope="col">Masuk</th>
                       <th scope="col">Keluar</th>
                       <th scope="col">Catatan</th>
+                      {canManage ? <th scope="col">Aksi</th> : null}
                     </tr>
                   </thead>
                   <tbody>
@@ -328,6 +345,26 @@ export function DailyReport({ classes }: Props) {
                         <td>{row.check_in ?? "-"}</td>
                         <td>{row.check_out ?? "-"}</td>
                         <td className="report-notes">{row.notes ?? "-"}</td>
+                        {canManage ? (
+                          <td>
+                            <button
+                              type="button"
+                              className="button-quiet button-compact"
+                              onClick={() => {
+                                setNotice(null);
+                                setSelectedRow(row);
+                              }}
+                              disabled={piketTodayOnly}
+                              title={
+                                piketTodayOnly
+                                  ? "Petugas piket hanya dapat mengoreksi hari ini"
+                                  : undefined
+                              }
+                            >
+                              {row.status ? "Koreksi" : "Input"}
+                            </button>
+                          </td>
+                        ) : null}
                       </tr>
                     ))}
                   </tbody>
@@ -337,6 +374,15 @@ export function DailyReport({ classes }: Props) {
           </div>
         </>
       )}
+
+      <ManualAttendanceDialog
+        open={selectedRow !== null}
+        row={selectedRow}
+        date={date}
+        role={role}
+        onClose={() => setSelectedRow(null)}
+        onSaved={(message) => setNotice(message)}
+      />
     </>
   );
 }

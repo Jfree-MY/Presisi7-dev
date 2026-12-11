@@ -423,12 +423,61 @@ export type Database = {
           },
         ]
       }
+      notifications: {
+        Row: {
+          body: string | null
+          created_at: string
+          id: string
+          is_read: boolean
+          link: string | null
+          metadata: Json
+          read_at: string | null
+          recipient_id: string
+          title: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          link?: string | null
+          metadata?: Json
+          read_at?: string | null
+          recipient_id: string
+          title: string
+          type: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          link?: string | null
+          metadata?: Json
+          read_at?: string | null
+          recipient_id?: string
+          title?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
           full_name: string
           id: string
           is_active: boolean
+          must_change_password: boolean
           role: Database["public"]["Enums"]["app_role"]
           updated_at: string
         }
@@ -438,6 +487,7 @@ export type Database = {
           full_name: string
           id: string
           is_active?: boolean
+          must_change_password?: boolean
           role: Database["public"]["Enums"]["app_role"]
           updated_at?: string
         }
@@ -446,6 +496,7 @@ export type Database = {
           full_name?: string
           id?: string
           is_active?: boolean
+          must_change_password?: boolean
           role?: Database["public"]["Enums"]["app_role"]
           updated_at?: string
         }
@@ -953,6 +1004,18 @@ export type Database = {
         }
         Returns: Json
       }
+      rpc_mark_all_notifications_read: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      rpc_mark_notification_read: {
+        Args: { p_notification_id: string }
+        Returns: Json
+      }
+      rpc_mark_password_changed: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       rpc_manual_or_correct_attendance: {
         Args: {
           p_attendance_date: string
@@ -1102,6 +1165,18 @@ export type Database = {
           p_homeroom_teacher_id?: string
           p_idempotency_key?: string
           p_name: string
+        }
+        Returns: Json
+      }
+      rpc_update_school_settings: {
+        Args: {
+          p_allow_student_leave_request: boolean
+          p_attendance_formula: string
+          p_default_alpa_cutoff_time: string
+          p_idempotency_key?: string
+          p_require_checkout_scan: boolean
+          p_school_level: string
+          p_school_name: string
         }
         Returns: Json
       }

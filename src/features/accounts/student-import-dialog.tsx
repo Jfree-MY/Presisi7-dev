@@ -4,6 +4,11 @@ import { AlertTriangle, Download, FileSpreadsheet, Upload } from "lucide-react";
 import { Modal } from "../../components/ui/modal";
 import { invokeEdgeFunction } from "../../lib/functions";
 import { mapWithConcurrency } from "../../lib/concurrency";
+import {
+  checkPasswordBreach,
+  MIN_PASSWORD_LENGTH,
+  passwordPolicyError,
+} from "../../lib/password-policy";
 import { downloadStudentAccountTemplate, readSpreadsheet } from "../../lib/xlsx";
 
 type Props = {
@@ -79,8 +84,16 @@ export function StudentImportDialog({ open, onClose, onImported }: Props) {
           return;
         }
         seen.add(nis.toLowerCase());
-        if (password.length < 6 || password.length > 72) {
-          setError(`Baris ${index + 2}: password harus 6-72 karakter.`);
+        if (password.length < MIN_PASSWORD_LENGTH || password.length > 72) {
+          setError(`Baris ${index + 2}: password harus ${MIN_PASSWORD_LENGTH}-72 karakter.`);
+          return;
+        }
+        const policyMessage = passwordPolicyError(password, {
+          nis,
+          fullName: (row.full_name ?? "").trim(),
+        });
+        if (policyMessage) {
+          setError(`Baris ${index + 2}: ${policyMessage}`);
           return;
         }
         if (gender && gender !== "L" && gender !== "P") {
@@ -107,6 +120,21 @@ export function StudentImportDialog({ open, onClose, onImported }: Props) {
     setIsRunning(true);
 
     try {
+      const uniquePasswords = [...new Set(rows.map((row) => row.password))];
+      const breachResults = await mapWithConcurrency(uniquePasswords, 4, (password) =>
+        checkPasswordBreach(password),
+      );
+      const breached = new Set(
+        uniquePasswords.filter((_, index) => breachResults[index]?.breached === true),
+      );
+      const firstBreached = rows.findIndex((row) => breached.has(row.password));
+      if (firstBreached >= 0) {
+        setError(
+          `Baris ${firstBreached + 2}: kata sandi pernah muncul dalam kebocoran data. Ganti password baris tersebut.`,
+        );
+        return;
+      }
+
       const chunks: InputRow[][] = [];
       const chunkSize = 25;
       for (let index = 0; index < rows.length; index += chunkSize) {

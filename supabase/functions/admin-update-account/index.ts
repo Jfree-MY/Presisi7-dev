@@ -5,6 +5,7 @@ import {
   transportError,
 } from "../_shared/http.ts";
 import { bearerToken, serviceClient } from "../_shared/supabase.ts";
+import { checkPasswordBreach, passwordPolicyError } from "../_shared/password.ts";
 
 const INTERNAL_AUTH_DOMAIN = "auth.presisi7.invalid";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -164,6 +165,22 @@ Deno.serve(async (req) => {
       return transportError("VALIDATION_ERROR", "NIS harus 1-40 karakter.", 400);
     }
 
+    const password = typeof body.password === "string" ? body.password : "";
+    if (password.length > 0) {
+      const policyMessage = passwordPolicyError(password, { nis, fullName });
+      if (policyMessage) {
+        return transportError("VALIDATION_ERROR", policyMessage, 400);
+      }
+      const breach = await checkPasswordBreach(password);
+      if (breach.breached) {
+        return transportError(
+          "VALIDATION_ERROR",
+          "Kata sandi pernah muncul dalam kebocoran data. Gunakan kata sandi lain.",
+          400,
+        );
+      }
+    }
+
     const { data: student, error: studentError } = await admin
       .from("students")
       .select("id, nis, full_name, user_id")
@@ -195,6 +212,7 @@ Deno.serve(async (req) => {
       email: alias,
       email_confirm: true,
       user_metadata: { full_name: fullName },
+      ...(password ? { password } : {}),
     });
     if (authError) {
       return transportError("INTERNAL_ERROR", "Alias login siswa gagal diperbarui.", 500);
@@ -220,7 +238,10 @@ Deno.serve(async (req) => {
 
     const { error: profileError } = await admin
       .from("profiles")
-      .update({ full_name: fullName })
+      .update({
+        full_name: fullName,
+        ...(password ? { must_change_password: true } : {}),
+      })
       .eq("id", userId);
     if (profileError) {
       return transportError("INTERNAL_ERROR", "Profil siswa gagal diperbarui.", 500);
@@ -233,7 +254,7 @@ Deno.serve(async (req) => {
       table_name: "students",
       record_id: student.id,
       old_data: { nis: student.nis, full_name: student.full_name },
-      new_data: { nis, full_name: fullName, user_id: userId },
+      new_data: { nis, full_name: fullName, user_id: userId, password_changed: password.length > 0 },
       correlation_id: correlationId,
     });
 
@@ -241,7 +262,7 @@ Deno.serve(async (req) => {
       success: true,
       code: "STUDENT_ACCOUNT_UPDATED",
       message: "Akun siswa berhasil diperbarui.",
-      data: { id: student.id, nis, full_name: fullName },
+      data: { id: student.id, nis, full_name: fullName, password_changed: password.length > 0 },
       correlation_id: correlationId,
     });
   }

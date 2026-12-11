@@ -1,0 +1,186 @@
+# Presisi7: Checklist Deploy
+
+Dokumen ini dipakai sebelum dan sesudah rilis frontend, migrasi database, atau Edge Function. Jalankan berurutan dan centang setiap butir.
+
+## 1. Gerbang wajib sebelum deploy
+
+```powershell
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm audit --omit=dev
+```
+
+Semua perintah harus keluar dengan kode 0. `npm audit` harus melaporkan 0 kerentanan produksi. Unit test saat ini mencakup auth alias, UUID, ringkasan dashboard, ringkasan portal, label audit, validasi presensi manual, format notifikasi, kebijakan password dan HIBP, pembacaan spreadsheet, serta pemulihan kegagalan preload.
+
+Workflow `.github/workflows/ci.yml` menjalankan typecheck, lint, unit test, dan build pada setiap push ke `main` dan pull request. Jangan merge atau deploy bila CI merah.
+
+Smoke test database, dijalankan terhadap project pengembangan:
+
+```powershell
+npx supabase db query --linked --file supabase/tests/database/schema_invariants.sql
+npx supabase db query --linked --file supabase/tests/database/school_settings_smoke.sql
+npx supabase db query --linked --file supabase/tests/database/notifications_smoke.sql
+```
+
+Smoke test browser, memakai akun uji Admin:
+
+```powershell
+$env:P7_TEST_EMAIL="<email-admin-uji>"
+$env:P7_TEST_PASSWORD="<password-admin-uji>"
+npm run test:e2e
+```
+
+Untuk menguji hasil build produksi, jalankan `npm run preview` di terminal lain lalu:
+
+```powershell
+$env:P7_BASE_URL="http://127.0.0.1:4173"
+npm run test:e2e
+```
+
+Pastikan `consoleErrors` kosong dan `failedResponses` kosong. Jalankan `P7_E2E_MUTATIONS=1` hanya di database pengembangan karena langkah itu menulis jadwal uji.
+
+## 2. Database
+
+1. Pastikan backup terbaru tersedia sebelum migrasi produksi.
+2. Cek migrasi yang belum diterapkan:
+   ```powershell
+   npx supabase migration list --linked
+   ```
+3. Terapkan migrasi:
+   ```powershell
+   npx supabase db push --linked
+   ```
+4. Verifikasi objek penting:
+   - `school_settings` tetap satu baris dan tidak memiliki grant UPDATE langsung untuk `authenticated`.
+   - RPC `rpc_update_school_settings` ada dan hanya dapat dieksekusi `authenticated`.
+   - RPC `rpc_manual_or_correct_attendance` masih memakai tanda tangan 7 argumen.
+   - Tabel `notifications` mengaktifkan RLS, hanya memberi SELECT kepada `authenticated`, dan terdaftar di publikasi `supabase_realtime`.
+   - Trigger `attendance_requests_notify_created`, `attendance_requests_notify_reviewed`, dan `profiles_notify_created` aktif.
+   - Trigger append-only pada `audit_logs` dan `attendance_events` aktif.
+   - Fungsi trigger (`set_updated_at`, `prevent_append_only_mutation`, `notify_*`) tidak memiliki grant `EXECUTE` untuk `anon`/`authenticated`.
+   - Kolom `profiles.must_change_password` ada, dan `authenticated` memiliki grant `SELECT` untuk kolom itu.
+   - RPC `rpc_mark_password_changed` ada dan hanya dapat dieksekusi `authenticated`.
+   - Security Advisor tidak menampilkan temuan level `ERROR`.
+5. Jalankan `schema_invariants.sql`, `school_settings_smoke.sql`, `notifications_smoke.sql`, dan `password_change_smoke.sql`. Semuanya berjalan di dalam transaksi dan diakhiri rollback, jadi tidak mengubah data.
+
+## 3. Edge Function
+
+Deploy seluruh function yang berubah atau baru:
+
+```powershell
+npx supabase functions deploy scan-qr --linked
+npx supabase functions deploy admin-create-user --linked
+npx supabase functions deploy admin-create-student-accounts --linked
+npx supabase functions deploy admin-account-actions --linked
+npx supabase functions deploy admin-delete-accounts --linked
+npx supabase functions deploy admin-update-account --linked
+npx supabase functions deploy mark-daily-alpa --linked
+```
+
+`mark-daily-alpa` memakai `verify_jwt = false` dan wajib memeriksa header `x-cron-secret`. Function lain memakai JWT.
+
+Pastikan secret berikut terpasang:
+
+```powershell
+npx supabase secrets set CRON_SECRET="<random-panjang>" --linked
+```
+
+## 4. Konfigurasi Supabase
+
+1. Authentication → URL Configuration:
+   - **Site URL** domain produksi.
+   - **Redirect URLs** domain produksi dan `http://localhost:5173/**`.
+2. Authentication → Providers → Email:
+   - Set **Minimum password length** ke `8`.
+   - **Leaked password protection** native hanya tersedia di paket Pro. Di paket Free, keamanan password ditangani oleh aplikasi (kebijakan + HaveIBeenPwned, lihat `docs/FASE_15_PASSWORD_POLICY.md`). Aktifkan fitur native bila nanti naik ke Pro.
+   - Signup publik tetap nonaktif. Akun dibuat Admin lewat aplikasi.
+3. Storage:
+   - Bucket `leave-attachments` tetap privat.
+   - Cek policy agar siswa hanya mengunggah ke folder miliknya.
+4. Scheduler:
+   - Workflow `.github/workflows/alpa-scheduler.yml` aktif.
+   - Secret repositori `SUPABASE_URL` dan `CRON_SECRET` sama dengan nilai Supabase.
+5. Realtime:
+   - Tabel `notifications` terdaftar di publikasi `supabase_realtime` agar badge diperbarui tanpa memuat ulang.
+
+## 5. Frontend Cloudflare Pages
+
+1. Build command `npm run build`.
+2. Output directory `dist`.
+3. Environment variables Production dan Preview:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`
+4. Pastikan `public/_redirects` berisi `/* /index.html 200`.
+5. Deploy, lalu buka halaman berikut dan pastikan tidak ada error konsol:
+   - `/login`
+   - `/dashboard`
+   - `/laporan`
+   - `/pengaturan`
+   - `/audit`
+
+## 6. Smoke test setelah deploy
+
+Gunakan akun nyata, bukan akun uji sementara.
+
+### Admin
+
+- Login diarahkan ke `/dashboard`.
+- Dashboard menampilkan ringkasan hari ini dan kesiapan data.
+- `/laporan` tab Harian memuat daftar siswa.
+- Tombol **Input** atau **Koreksi** membuka dialog presensi manual.
+- `/pengaturan` menampilkan nilai sekolah yang benar dan versi kebijakan.
+- Simpan satu perubahan kecil, pastikan pesan berhasil muncul, lalu kembalikan nilainya.
+- `/audit` menampilkan aksi terbaru dengan label yang benar.
+- Lonceng notifikasi menampilkan badge, panel dapat dibuka, dan **Tandai semua** menghapus badge.
+- Buat akun siswa dengan password `password123`: harus ditolak. Ulangi dengan password kuat: harus berhasil.
+- Buat akun staf baru atau reset password, lalu login dengan password sementara: harus diarahkan ke `/ganti-password` dan tidak bisa membuka menu lain sampai password diganti.
+
+### Staff TU
+
+- Login berhasil dan menu Pengaturan tidak tampil.
+- Scanner dan laporan dapat dibuka.
+- Koreksi presensi hari ini berhasil.
+
+### Guru atau Wali Kelas
+
+- Login berhasil.
+- Hanya melihat kelas binaannya di laporan.
+- Tidak melihat tombol koreksi presensi.
+- Dapat mengubah kata sandi di **Akun saya**.
+
+### Siswa
+
+- Login memakai NIS diarahkan ke `/portal`.
+- Presensi hari ini, jadwal, dan pengajuan mandiri tampil.
+- Pengajuan hanya untuk hari ini.
+- Notifikasi hasil review muncul di lonceng dan hanya menampilkan milik siswa tersebut.
+- Dapat mengganti kata sandi dari portal.
+
+### Scanner dan job harian
+
+- Pairing perangkat baru berhasil dan dapat dicabut.
+- Scan QR menghasilkan check-in atau check-out sesuai jadwal.
+- Job alpa manual:
+  ```powershell
+  Invoke-RestMethod -Method Post `
+    -Uri "https://<project>.supabase.co/functions/v1/mark-daily-alpa" `
+    -Headers @{ "x-cron-secret" = "<secret>" } `
+    -ContentType "application/json" -Body '{}'
+  ```
+- Cek `job_runs` dan audit `attendance.auto_alpa`.
+
+## 7. Setelah verifikasi
+
+1. Hapus akun uji, data uji, audit uji, dan idempotency uji dari database pengembangan.
+2. Kembalikan nilai `school_settings` bila pengujian mengubahnya.
+3. Hapus screenshot atau file ekspor hasil pengujian dari folder repo.
+4. Catat tanggal deploy, versi migrasi terakhir, dan hasil smoke test di dokumen rilis.
+
+## 8. Rollback
+
+- Frontend: redeploy build sebelumnya dari Cloudflare Pages.
+- Edge Function: deploy ulang versi sebelumnya, atau nonaktifkan function bermasalah.
+- Database: migrasi bersifat maju. Jangan menjalankan rollback manual tanpa backup. Jika perubahan harus dibatalkan, siapkan migrasi baru yang membalik perubahan dan uji di project pengembangan lebih dulu.
+- Jika audit atau presensi terindikasi rusak, hentikan scheduler alpa sebelum memperbaiki data.

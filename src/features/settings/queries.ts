@@ -1,0 +1,33 @@
+import { useQuery } from "@tanstack/react-query";
+import { getSupabase } from "../../lib/supabase";
+
+export type SchoolSettings = {
+  id: number;
+  school_name: string;
+  school_level: string;
+  logo_url: string | null;
+  default_alpa_cutoff_time: string;
+  require_checkout_scan: boolean;
+  allow_student_leave_request: boolean;
+  attendance_formula: string;
+  policy_version: number;
+  updated_at: string;
+};
+
+export function useSchoolSettings(enabled: boolean) {
+  return useQuery({
+    queryKey: ["school-settings"],
+    enabled,
+    queryFn: async (): Promise<SchoolSettings> => {
+      const { data, error } = await getSupabase()
+        .from("school_settings")
+        .select(
+          "id,school_name,school_level,logo_url,default_alpa_cutoff_time,require_checkout_scan,allow_student_leave_request,attendance_formula,policy_version,updated_at",
+        )
+        .eq("id", 1)
+        .single();
+      if (error) throw error;
+      return data as SchoolSettings;
+    },
+  });
+}

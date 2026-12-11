@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Modal } from "../../components/ui/modal";
 import { invokeEdgeFunction } from "../../lib/functions";
+import { evaluatePassword, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "../../lib/password-policy";
 
 export type EditableAccount = {
   user_id: string;
@@ -23,6 +24,8 @@ export function AccountEditDialog({ open, account, onClose, onSaved }: Props) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [nis, setNis] = useState("");
+  const [password, setPassword] = useState("");
+  const [passwordConfirmation, setPasswordConfirmation] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -31,6 +34,8 @@ export function AccountEditDialog({ open, account, onClose, onSaved }: Props) {
     setFullName(account.full_name);
     setEmail(account.email ?? "");
     setNis(account.nis ?? "");
+    setPassword("");
+    setPasswordConfirmation("");
     setError(null);
     setIsSaving(false);
   }, [open, account]);
@@ -70,11 +75,33 @@ export function AccountEditDialog({ open, account, onClose, onSaved }: Props) {
           setIsSaving(false);
           return;
         }
+        if (password.length > 0 || passwordConfirmation.length > 0) {
+          if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+            setError(`Kata sandi baru harus ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} karakter.`);
+            setIsSaving(false);
+            return;
+          }
+          if (password !== passwordConfirmation) {
+            setError("Konfirmasi kata sandi tidak cocok.");
+            setIsSaving(false);
+            return;
+          }
+          const evaluation = await evaluatePassword(password, {
+            nis: normalizedNis,
+            fullName: name,
+          });
+          if (!evaluation.ok) {
+            setError(evaluation.message);
+            setIsSaving(false);
+            return;
+          }
+        }
         await invokeEdgeFunction("admin-update-account", {
           action: "update_student",
           user_id: account.user_id,
           full_name: name,
           nis: normalizedNis,
+          ...(password ? { password } : {}),
         });
         onSaved(`Akun siswa ${name} diperbarui.`);
       }
@@ -94,7 +121,7 @@ export function AccountEditDialog({ open, account, onClose, onSaved }: Props) {
       description={
         account.kind === "master"
           ? "Perbarui nama lengkap dan email login akun master."
-          : "Perbarui NIS dan nama siswa. Alias login siswa otomatis mengikuti NIS baru."
+          : "Perbarui NIS, nama, dan kata sandi siswa. Alias login siswa otomatis mengikuti NIS baru."
       }
     >
       <form className="form-grid" onSubmit={handleSubmit}>
@@ -131,7 +158,37 @@ export function AccountEditDialog({ open, account, onClose, onSaved }: Props) {
               disabled={isSaving}
             />
           </div>
-        ) : null}
+        ) : (
+          <>
+            <div className="form-field">
+              <label className="field-label" htmlFor="edit-student-password">Kata sandi baru</label>
+              <input
+                id="edit-student-password"
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                disabled={isSaving}
+                placeholder="Kosongkan bila tidak diubah"
+              />
+            </div>
+            <div className="form-field">
+              <label className="field-label" htmlFor="edit-student-password-confirm">Ulangi kata sandi</label>
+              <input
+                id="edit-student-password-confirm"
+                type="password"
+                autoComplete="new-password"
+                value={passwordConfirmation}
+                onChange={(event) => setPasswordConfirmation(event.target.value)}
+                disabled={isSaving}
+                placeholder="Ulangi kata sandi baru"
+              />
+            </div>
+            <p className="field-hint form-field-full">
+              Kata sandi 8-72 karakter dan tidak boleh pernah muncul dalam kebocoran data. Biarkan kosong bila tidak ingin mengubah kata sandi siswa.
+            </p>
+          </>
+        )}
 
         {error ? <p className="alert-error form-field-full" role="alert">{error}</p> : null}
 

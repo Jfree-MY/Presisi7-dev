@@ -35,7 +35,8 @@ Role lama dinormalisasi oleh migrasi `0028_account_model.sql`: `kepala_sekolah` 
 - Tombol aksi massal pada akun master dan akun siswa tersusun 2x2 di tampilan mobile agar mudah ditekan.
 - Akun siswa memiliki filter kelas, pilihan data tampil 25/50/100, dan kolom pencarian NIS/nama yang lebih lebar.
 - Admin dapat **menghapus akun** master dan siswa secara massal lewat checkbox lalu tombol **Hapus terpilih**. Untuk akun siswa, data siswa, kartu QR, enrollment, kehadiran, dan pengajuan terkait ikut dihapus permanen.
-- Admin dapat **mengubah nama dan email** akun master, serta **mengubah NIS dan nama** akun siswa. Alias login siswa otomatis mengikuti NIS baru.
+- Admin dapat **mengubah nama dan email** akun master, serta **mengubah NIS, nama, dan kata sandi** akun siswa. Alias login siswa otomatis mengikuti NIS baru. Kata sandi siswa boleh dikosongkan bila tidak ingin diubah.
+- Akun master (Admin, Staff TU, Guru/Wali Kelas) memiliki halaman **Akun saya** (`/akun-saya`) untuk melihat identitas akun dan **mengubah kata sandi sendiri**. Reset password oleh Admin tetap tersedia untuk akun Guru/Wali Kelas dan Staff TU.
 - Admin dapat **mengubah nama kelas dan wali kelas** lewat tombol edit pada daftar kelas.
 - Pada dialog anggota kelas tersedia aksi **Impor grup**, **Keluarkan siswa**, dan pencarian NIS manual. Ketik NIS pada kolom **Tambah siswa lewat NIS**, lalu tekan **Tambah** pada hasil yang cocok. Siswa yang sudah ada di kelas ditandai **Sudah di kelas**. Siswa yang sudah terdaftar di kelas lain ditandai **Sudah di kelas lain** dan tidak dapat ditambahkan; keluarkan dulu dari kelas asalnya. Siswa yang dikeluarkan akan tampil dengan kelas **Belum ditetapkan** di halaman Akun.
 - Satu siswa hanya boleh memiliki satu kelas aktif. RPC `rpc_enroll_students` menolak perpindahan kelas langsung dan mengembalikan alasan berisi nama kelas asal.
@@ -53,6 +54,8 @@ Role lama dinormalisasi oleh migrasi `0028_account_model.sql`: `kepala_sekolah` 
 - Uji browser: membuat akun master baru, kredensial tampil sekali, impor akun master, membuat akun siswa, impor akun siswa, dan login siswa memakai NIS + password berhasil.
 - Uji browser: reset password master dan siswa menampilkan password sementara baru; nonaktifkan mengubah status menjadi Nonaktif dalam waktu kurang dari 1 detik; aktifkan kembali mengembalikan status Aktif.
 - Uji browser: mengubah nama dan email akun master berhasil; mengubah NIS dan nama akun siswa berhasil dan alias login mengikuti NIS baru.
+- Uji browser: Admin mengubah kata sandi siswa lewat dialog edit; siswa berhasil login memakai kata sandi baru. Halaman **Akun saya** menampilkan profil Admin dan perubahan kata sandi sendiri berhasil, lalu login memakai kata sandi baru berhasil.
+- Uji browser: reset password akun master oleh Admin tetap tersedia di halaman Akun.
 - Uji browser: mengubah nama kelas dan wali kelas berhasil.
 - Uji browser: tambah anggota lewat dialog Anggota membuka impor grup dengan kelas terpilih; mengeluarkan siswa menghapus enrollment dan kelas pada akun siswa menjadi **Belum ditetapkan**.
 - Uji browser: pencarian NIS manual di dialog Anggota menemukan siswa dan menampilkan kelas asal. Siswa yang sudah terdaftar di kelas lain ditandai **Sudah di kelas lain** dengan tombol nonaktif, sehingga tidak dapat dipindahkan tanpa dikeluarkan lebih dulu. NIS yang tidak ada menampilkan pesan tidak ditemukan. Dialog tetap tanpa overflow di mobile 390 px.

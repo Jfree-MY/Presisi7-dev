@@ -1,9 +1,9 @@
 export type SheetRow = Record<string, string>;
 
-type XlsxModule = typeof import("xlsx");
+type SheetWriterModule = typeof import("xlsx-js-style");
 
-async function loadXlsx(): Promise<XlsxModule> {
-  return import("xlsx");
+async function loadSheetWriter(): Promise<SheetWriterModule> {
+  return import("xlsx-js-style");
 }
 
 const headerAliases: Record<string, string> = {
@@ -33,30 +33,23 @@ function normalizeHeader(value: string): string {
 }
 
 export async function readSpreadsheet(file: File): Promise<SheetRow[]> {
-  const XLSX = await loadXlsx();
-  const buffer = await file.arrayBuffer();
-  const workbook = XLSX.read(buffer, { type: "array" });
-  const firstSheetName = workbook.SheetNames[0];
-  if (!firstSheetName) {
-    throw new Error("File tidak memiliki sheet.");
-  }
+  const { readSheet } = await import("read-excel-file/browser");
+  const rawRows = await readSheet(file);
+  const headerRow = rawRows[0];
+  if (!headerRow) return [];
 
-  const sheet = workbook.Sheets[firstSheetName];
-  if (!sheet) {
-    throw new Error("Sheet pertama tidak dapat dibaca.");
-  }
-
-  const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
-    defval: "",
-    raw: false,
-  });
-
+  const headers = headerRow.map((cell) => normalizeHeader(String(cell ?? "")));
   const rows: SheetRow[] = [];
-  for (const raw of rawRows) {
+
+  for (const raw of rawRows.slice(1)) {
     const normalized: SheetRow = {};
-    for (const [key, value] of Object.entries(raw)) {
-      normalized[normalizeHeader(key)] = String(value ?? "").trim();
-    }
+    headers.forEach((header, index) => {
+      if (!header) return;
+      const value = raw[index];
+      normalized[header] = value instanceof Date
+        ? value.toISOString()
+        : String(value ?? "").trim();
+    });
     if (Object.values(normalized).some((value) => value.length > 0)) {
       rows.push(normalized);
     }
@@ -66,7 +59,7 @@ export async function readSpreadsheet(file: File): Promise<SheetRow[]> {
 }
 
 export async function downloadWaliTemplate(): Promise<void> {
-  const XLSX = await loadXlsx();
+  const XLSX = await loadSheetWriter();
   const sheet = XLSX.utils.aoa_to_sheet([["full_name", "email"]]);
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, sheet, "Wali Kelas");
@@ -74,7 +67,7 @@ export async function downloadWaliTemplate(): Promise<void> {
 }
 
 export async function downloadStudentTemplate(): Promise<void> {
-  const XLSX = await loadXlsx();
+  const XLSX = await loadSheetWriter();
   const sheet = XLSX.utils.aoa_to_sheet([
     ["nis", "full_name", "nisn", "gender", "class_name"],
   ]);
@@ -84,7 +77,7 @@ export async function downloadStudentTemplate(): Promise<void> {
 }
 
 export async function downloadMasterAccountTemplate(): Promise<void> {
-  const XLSX = await loadXlsx();
+  const XLSX = await loadSheetWriter();
   const sheet = XLSX.utils.aoa_to_sheet([
     ["full_name", "email", "role"],
     ["Contoh Admin", "admin@sekolah.sch.id", "admin"],
@@ -97,7 +90,7 @@ export async function downloadMasterAccountTemplate(): Promise<void> {
 }
 
 export async function downloadStudentAccountTemplate(): Promise<void> {
-  const XLSX = await loadXlsx();
+  const XLSX = await loadSheetWriter();
   const sheet = XLSX.utils.aoa_to_sheet([
     ["nis", "full_name", "gender", "password"],
     ["2627002", "Nama Siswa", "L", "sandi-awal"],
@@ -108,7 +101,7 @@ export async function downloadStudentAccountTemplate(): Promise<void> {
 }
 
 export async function downloadClassGroupTemplate(): Promise<void> {
-  const XLSX = await loadXlsx();
+  const XLSX = await loadSheetWriter();
   const sheet = XLSX.utils.aoa_to_sheet([["nis"], ["2627002"], ["2627003"]]);
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, sheet, "Grup Kelas");

@@ -1,11 +1,17 @@
 import { useState, type FormEvent } from "react";
 import { KeyRound, ShieldCheck } from "lucide-react";
+import { useAuth } from "../../app/auth-provider";
+import { evaluatePassword, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "../../lib/password-policy";
 import { getSupabase } from "../../lib/supabase";
 
-const MIN_LENGTH = 8;
-const MAX_LENGTH = 72;
-
-export function PasswordChangePanel() {
+export function PasswordChangePanel({
+  forced = false,
+  onChanged,
+}: {
+  forced?: boolean;
+  onChanged?: () => void;
+}) {
+  const { user } = useAuth();
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -17,14 +23,6 @@ export function PasswordChangePanel() {
     setError(null);
     setNotice(null);
 
-    if (password.length < MIN_LENGTH) {
-      setError(`Kata sandi baru minimal ${MIN_LENGTH} karakter.`);
-      return;
-    }
-    if (password.length > MAX_LENGTH) {
-      setError(`Kata sandi baru maksimal ${MAX_LENGTH} karakter.`);
-      return;
-    }
     if (password !== confirmation) {
       setError("Konfirmasi kata sandi tidak cocok.");
       return;
@@ -32,11 +30,32 @@ export function PasswordChangePanel() {
 
     setIsSaving(true);
     try {
+      const fullName = user?.user_metadata?.full_name;
+      const evaluation = await evaluatePassword(password, {
+        fullName: typeof fullName === "string" ? fullName : null,
+        email: user?.email ?? null,
+      });
+      if (!evaluation.ok) {
+        setError(evaluation.message);
+        return;
+      }
+
       const { error: updateError } = await getSupabase().auth.updateUser({ password });
       if (updateError) throw updateError;
+
+      const { data: markData, error: markError } = await getSupabase().rpc(
+        "rpc_mark_password_changed",
+      );
+      if (markError) throw markError;
+      const markPayload = markData as { success?: boolean; message?: string } | null;
+      if (markPayload && markPayload.success === false) {
+        throw new Error(markPayload.message ?? "Status password sementara gagal diperbarui.");
+      }
+
       setPassword("");
       setConfirmation("");
       setNotice("Kata sandi berhasil diperbarui. Gunakan kata sandi baru pada login berikutnya.");
+      onChanged?.();
     } catch (updateFailure) {
       setError(
         updateFailure instanceof Error
@@ -53,9 +72,14 @@ export function PasswordChangePanel() {
       <div className="panel-head">
         <div>
           <h2 id="portal-password-title">
-            <KeyRound size={16} aria-hidden="true" /> Keamanan akun
+            <KeyRound size={16} aria-hidden="true" />{" "}
+            {forced ? "Ganti kata sandi sementara" : "Keamanan akun"}
           </h2>
-          <p className="muted">Ganti kata sandi portal Anda sendiri tanpa menunggu admin.</p>
+          <p className="muted">
+            {forced
+              ? "Akun ini masih memakai kata sandi sementara dari admin. Ganti sekarang sebelum melanjutkan."
+              : "Ganti kata sandi portal Anda sendiri tanpa menunggu admin."}
+          </p>
         </div>
       </div>
 
@@ -70,6 +94,7 @@ export function PasswordChangePanel() {
             onChange={(event) => setPassword(event.target.value)}
             disabled={isSaving}
             aria-invalid={Boolean(error)}
+            placeholder={`Minimal ${MIN_PASSWORD_LENGTH} karakter`}
           />
         </div>
         <div className="form-field form-field-full">
@@ -92,9 +117,14 @@ export function PasswordChangePanel() {
           </p>
         ) : null}
 
+        <p className="field-hint form-field-full">
+          Kata sandi {MIN_PASSWORD_LENGTH}-{MAX_PASSWORD_LENGTH} karakter. Hindari nama sendiri, NIS,
+          dan kata sandi yang pernah bocor.
+        </p>
+
         <div className="modal-actions form-field-full">
           <button type="submit" className="button-primary" disabled={isSaving}>
-            {isSaving ? "Menyimpan..." : "Perbarui kata sandi"}
+            {isSaving ? "Memeriksa dan menyimpan..." : "Perbarui kata sandi"}
           </button>
         </div>
       </form>

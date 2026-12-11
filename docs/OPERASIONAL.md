@@ -8,7 +8,7 @@ Panduan untuk menjalankan Presisi7 setelah aplikasi dipakai harian. Semua perint
 | --- | --- | --- |
 | Frontend | Cloudflare Pages (rekomendasi) | React/Vite statis, env `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` |
 | Database + Auth + Storage | Supabase `Presisi7-dev` (`thqtxjbrnkcbdmddeahy`) | RLS aktif, semua mutasi lewat RPC |
-| Edge Functions | Supabase | `scan-qr`, `admin-create-user`, `mark-daily-alpa` |
+| Edge Functions | Supabase | `scan-qr`, `admin-create-user`, `admin-create-student-accounts`, `admin-account-actions`, `admin-delete-accounts`, `admin-update-account`, `mark-daily-alpa` |
 | Scheduler alpa | GitHub Actions `.github/workflows/alpa-scheduler.yml` | POST tiap 15 menit dengan `x-cron-secret` |
 
 Service role key **tidak boleh** masuk frontend. Hanya Edge Function yang memakainya.
@@ -76,6 +76,8 @@ Invoke-RestMethod -Method Post `
 
 ## 4. Deploy frontend ke Cloudflare Pages
 
+Checklist lengkap ada di `docs/DEPLOY_CHECKLIST.md`. Ringkasnya:
+
 1. Build command `npm run build`, output `dist`.
 2. Pasang env `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` untuk Production dan Preview.
 3. Tambahkan `public/_redirects` berisi `/* /index.html 200` agar route React (mis. `/laporan`) tidak 404 saat refresh.
@@ -91,8 +93,9 @@ Catatan LAN: kamera scanner butuh HTTPS atau `localhost`. Membuka lewat `http://
 - **Akun master** (Admin, Staff TU, Guru/Wali Kelas) dibuat dari halaman `/akun` memakai email dan password. Password sementara hanya tampil sekali.
 - **Akun siswa** dibuat dari halaman `/akun` memakai NIS dan password. Impor `.xlsx` berisi `nis`, `full_name`, `gender`, `password`. Siswa login dengan NIS.
 - Akun guru yang sudah dibuat dipilih sebagai wali kelas saat menambah kelas di halaman Kelas.
-- Password sementara harus diganti lewat dashboard setelah login pertama.
-- Aktifkan **Leaked password protection** di Supabase → Authentication → Providers → Email.
+- Password sementara harus diganti setelah login pertama. Akun master memakai menu **Akun saya**; siswa memakai panel **Keamanan akun** di portal. Aplikasi **memaksa** penggantian lewat halaman `/ganti-password` sebelum menu lain dapat dipakai (detail di `docs/FASE_16_FORCE_PASSWORD.md`).
+- Admin dapat mengganti kata sandi akun siswa secara langsung dari dialog edit di halaman Akun. Reset password acak tetap tersedia untuk Guru/Wali Kelas dan Staff TU.
+- Password minimal 8 karakter, tidak boleh memuat NIS/nama, dan diperiksa terhadap HaveIBeenPwned. Leaked Password Protection native hanya tersedia di paket Pro; detail di `docs/FASE_15_PASSWORD_POLICY.md`.
 - Jangan pernah memberi role `service_role` ke pengguna aplikasi.
 
 ## 6. Kalender dan jadwal
@@ -100,6 +103,33 @@ Catatan LAN: kamera scanner butuh HTTPS atau `localhost`. Membuka lewat `http://
 - Halaman **Kalender**: generate hari libur akhir pekan untuk tahun ajaran aktif, tambah libur khusus (rentang tanggal), hapus bila salah.
 - Halaman **Jadwal**: atur jam masuk per kelas atau default sekolah; hari tanpa jadwal tidak menghasilkan alpa.
 - Perubahan kalender langsung dipakai oleh scanner, persetujuan izin/sakit, dan job alpa.
+
+## 6a. Pengaturan sekolah
+
+Halaman **Pengaturan** hanya untuk Admin. Di sini Admin dapat mengubah:
+
+- Nama dan jenjang sekolah
+- Formula tingkat kehadiran
+- Jam cutoff alpa otomatis
+- Kewajiban scan pulang
+- Izin pengajuan mandiri siswa
+
+Setiap penyimpanan menaikkan versi kebijakan dan tercatat di halaman Audit sebagai `school_settings.update`.
+
+## 6b. Laporan dan koreksi kehadiran
+
+- Halaman **Laporan** menyediakan tab harian, bulanan, dan rentang tanggal.
+- Admin dan Staff TU dapat menekan **Input** atau **Koreksi** pada tab Harian untuk membuat atau memperbaiki catatan kehadiran.
+- Setiap koreksi wajib memiliki alasan dan tercatat di halaman Audit.
+- Petugas piket hanya dapat mengoreksi kehadiran hari ini.
+
+## 6c. Notifikasi dalam aplikasi
+
+- Lonceng di topbar tersedia untuk semua role dan menampilkan jumlah belum dibaca.
+- Pengajuan baru memberi tahu Admin, Staff TU, dan wali kelas; hasil review memberi tahu siswa dan wali kelas.
+- Klik notifikasi membuka halaman terkait dan menandainya sudah dibaca.
+- Notifikasi hanya dapat dibaca pemiliknya; klien tidak dapat menulis langsung ke tabel.
+- Detail teknis dan kriteria verifikasi ada di `docs/FASE_10_NOTIFICATIONS.md`.
 
 ## 7. Rutinitas pemeliharaan
 

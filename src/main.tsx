@@ -5,7 +5,11 @@ import { RouterProvider } from "react-router-dom";
 import { router } from "./app/router";
 import { AuthProvider } from "./app/auth-provider";
 import { SessionQueryReset } from "./app/session-query-reset";
+import { AppErrorBoundary } from "./app/error-boundary";
+import { installPreloadRecovery } from "./lib/preload-recovery";
 import "./styles/globals.css";
+
+installPreloadRecovery();
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -20,11 +24,13 @@ const queryClient = new QueryClient({
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <SessionQueryReset />
-        <RouterProvider router={router} />
-      </AuthProvider>
-    </QueryClientProvider>
+    <AppErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <SessionQueryReset />
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </QueryClientProvider>
+    </AppErrorBoundary>
   </StrictMode>,
 );

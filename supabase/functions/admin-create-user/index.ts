@@ -107,6 +107,7 @@ Deno.serve(async (req) => {
     full_name: fullName,
     role,
     is_active: true,
+    must_change_password: true,
   });
 
   if (insertError) {

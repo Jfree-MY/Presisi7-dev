@@ -64,6 +64,9 @@ describe("auditSummary", () => {
 describe("audit labels", () => {
   it("maps known actions and tables", () => {
     expect(auditActionLabel("user.activate")).toBe("Akun diaktifkan");
+    expect(auditActionLabel("attendance.manual_entry")).toBe("Absensi manual");
+    expect(auditActionLabel("attendance.correction")).toBe("Koreksi absensi");
+    expect(auditActionLabel("school_settings.update")).toBe("Pengaturan sekolah diperbarui");
     expect(auditActionLabel("custom.unknown")).toBe("custom · unknown");
     expect(auditTableLabel("student_enrollments")).toBe("Keanggotaan kelas");
     expect(auditTableLabel("custom_table")).toBe("custom table");

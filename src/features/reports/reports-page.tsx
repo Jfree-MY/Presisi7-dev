@@ -42,7 +42,7 @@ export function ReportsPage() {
     );
   }
 
-  if (!isAllowed) {
+  if (!isAllowed || role === null) {
     return (
       <section className="page-content reports-page">
         <header className="page-heading">
@@ -96,7 +96,7 @@ export function ReportsPage() {
       {classesQuery.isLoading ? (
         <div className="panel loading-block">Memuat daftar kelas...</div>
       ) : tab === "harian" ? (
-        <DailyReport classes={classes} />
+        <DailyReport classes={classes} role={role} />
       ) : tab === "bulanan" ? (
         <MonthlyReport classes={classes} formula={formula} />
       ) : (

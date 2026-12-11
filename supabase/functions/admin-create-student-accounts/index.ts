@@ -5,6 +5,10 @@ import {
   transportError,
 } from "../_shared/http.ts";
 import { bearerToken, serviceClient } from "../_shared/supabase.ts";
+import {
+  checkPasswordBreach,
+  passwordPolicyError,
+} from "../_shared/password.ts";
 
 const INTERNAL_AUTH_DOMAIN = "auth.presisi7.invalid";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -119,6 +123,25 @@ Deno.serve(async (req) => {
   const failed: FailedRow[] = [];
   const seen = new Set<string>();
 
+  // Pre-check unique passwords against HaveIBeenPwned before creating users.
+  // Batched so a large import stays inside the Edge Function time budget.
+  const breachedPasswords = new Set<string>();
+  const candidatePasswords = [
+    ...new Set(
+      body.rows
+        .map((value) => readRow(value)?.password ?? "")
+        .filter((password) => password.length >= 8 && password.length <= 72),
+    ),
+  ];
+  for (let index = 0; index < candidatePasswords.length; index += 8) {
+    await Promise.all(
+      candidatePasswords.slice(index, index + 8).map(async (password) => {
+        const result = await checkPasswordBreach(password);
+        if (result.breached) breachedPasswords.add(password);
+      }),
+    );
+  }
+
   for (const [index, value] of body.rows.entries()) {
     const row = readRow(value);
     const rowNumber = index + 1;
@@ -138,8 +161,20 @@ Deno.serve(async (req) => {
     }
     seen.add(normalizedNis);
 
-    if (row.password.length < 6 || row.password.length > 72) {
-      failed.push({ row: rowNumber, nis: row.nis, reason: "Password harus 6-72 karakter." });
+    const policyMessage = passwordPolicyError(row.password, {
+      nis: row.nis,
+      fullName: row.full_name,
+    });
+    if (policyMessage) {
+      failed.push({ row: rowNumber, nis: row.nis, reason: policyMessage });
+      continue;
+    }
+    if (breachedPasswords.has(row.password)) {
+      failed.push({
+        row: rowNumber,
+        nis: row.nis,
+        reason: "Kata sandi pernah muncul dalam kebocoran data.",
+      });
       continue;
     }
     if (row.gender && row.gender !== "L" && row.gender !== "P") {
@@ -202,6 +237,7 @@ Deno.serve(async (req) => {
       full_name: fullName,
       role: "siswa",
       is_active: true,
+      must_change_password: true,
     });
 
     if (insertProfileError) {

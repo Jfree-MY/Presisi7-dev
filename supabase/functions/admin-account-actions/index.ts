@@ -94,6 +94,14 @@ Deno.serve(async (req) => {
       return transportError("INTERNAL_ERROR", "Password gagal direset.", 500);
     }
 
+    const { error: flagError } = await admin
+      .from("profiles")
+      .update({ must_change_password: true })
+      .eq("id", userId);
+    if (flagError) {
+      return transportError("INTERNAL_ERROR", "Status password sementara gagal disimpan.", 500);
+    }
+
     await admin.from("audit_logs").insert({
       actor_id: caller.id,
       actor_role_snapshot: "admin",
