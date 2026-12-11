@@ -49,12 +49,13 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 | `npm run build` | Lulus |
 | `npm audit --omit=dev` | 0 kerentanan |
 | `npm run test:e2e` (produksi Cloudflare Pages) | 13 langkah, 0 console error, 0 respons gagal |
+| Audit aksesibilitas (axe) | 0 pelanggaran WCAG A/AA pada 7 halaman |
 | CI | `.github/workflows/ci.yml` menjalankan typecheck, lint, test, dan build |
 
 ### Dokumentasi
 
 - `README.md` memuat daftar migrasi hingga `0042` dan status implementasi terbaru.
-- `docs/DEPLOY_CHECKLIST.md`, `docs/OPERASIONAL.md`, dan catatan fase `FASE_2`–`FASE_17` tersedia.
+- `docs/DEPLOY_CHECKLIST.md`, `docs/OPERASIONAL.md`, dan catatan fase `FASE_2`–`FASE_18` tersedia.
 
 ## Langkah manual yang tersisa
 

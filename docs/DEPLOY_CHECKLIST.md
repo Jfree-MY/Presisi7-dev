@@ -39,6 +39,13 @@ $env:P7_BASE_URL="http://127.0.0.1:4173"
 npm run test:e2e
 ```
 
+Audit aksesibilitas opsional (target 0 pelanggaran):
+
+```powershell
+$env:P7_BASE_URL="https://presisi7-ejq.pages.dev"
+npm run test:a11y
+```
+
 Pastikan `consoleErrors` kosong dan `failedResponses` kosong. Jalankan `P7_E2E_MUTATIONS=1` hanya di database pengembangan karena langkah itu menulis jadwal uji.
 
 ## 2. Database
