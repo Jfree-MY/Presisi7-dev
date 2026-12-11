@@ -160,6 +160,10 @@ export function ScannerPage() {
   const scannerBufferRef = useRef("");
   const scannerBufferTimerRef = useRef<number | null>(null);
   const compatModeRef = useRef(compatMode);
+  const facingModeRef = useRef<"user" | "environment" | null>(null);
+  const isMobileDevice =
+    typeof navigator !== "undefined" &&
+    (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1);
 
   const roleQuery = useQuery({
     queryKey: ["my-role"],
@@ -218,7 +222,10 @@ export function ScannerPage() {
     }
   };
 
-  const startCamera = async (cameraOverride?: CameraOption | null) => {
+  const startCamera = async (
+    cameraOverride?: CameraOption | null,
+    facingModeOverride?: "user" | "environment",
+  ) => {
     if (scannerRef.current || !device) return;
 
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
@@ -228,6 +235,11 @@ export function ScannerPage() {
       return;
     }
 
+    const requestedFacing =
+      facingModeOverride ?? (cameraOverride ? null : facingModeRef.current);
+    if (facingModeOverride) facingModeRef.current = facingModeOverride;
+    if (cameraOverride) facingModeRef.current = null;
+
     setCameraError(null);
     setScanHint(null);
     setCameraInfo(null);
@@ -236,25 +248,29 @@ export function ScannerPage() {
       const { Html5Qrcode } = await import("html5-qrcode");
       if (!mountedRef.current) return;
       let available = await Html5Qrcode.getCameras();
-      if (available.length === 0) {
+      if (available.length === 0 && !requestedFacing) {
         throw new Error("Tidak ada kamera yang terdeteksi.");
       }
       // Labels are often empty until camera permission has been granted.
-      if (available.length <= 1 || available.every((camera) => !camera.label)) {
+      if (
+        available.length > 0 &&
+        (available.length <= 1 || available.every((camera) => !camera.label))
+      ) {
         const stream = await navigator.mediaDevices.getUserMedia({ video: true });
         stream.getTracks().forEach((track) => track.stop());
         available = await Html5Qrcode.getCameras();
       }
       if (!mountedRef.current) return;
-      setCameras(available);
+      if (available.length > 0) setCameras(available);
 
-      const preferredCamera =
-        cameraOverride ??
-        selectPreferredCamera(available, selectedCameraId || readStoredCameraId());
-      if (!preferredCamera) {
+      const preferredCamera = requestedFacing
+        ? null
+        : cameraOverride ??
+          selectPreferredCamera(available, selectedCameraId || readStoredCameraId());
+      if (!requestedFacing && !preferredCamera) {
         throw new Error("Kamera tidak tersedia.");
       }
-      if (preferredCamera.id !== selectedCameraId) {
+      if (preferredCamera && preferredCamera.id !== selectedCameraId) {
         setSelectedCameraId(preferredCamera.id);
         try {
           window.localStorage.setItem(CAMERA_STORAGE_KEY, preferredCamera.id);
@@ -268,8 +284,15 @@ export function ScannerPage() {
         useBarCodeDetectorIfSupported: !compatModeRef.current,
       });
       scannerRef.current = scanner;
+      const cameraInput = requestedFacing
+        ? {
+            facingMode: { ideal: requestedFacing },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          }
+        : preferredCamera!.id;
       await scanner.start(
-        preferredCamera.id,
+        cameraInput,
         {
           fps: 12,
           qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
@@ -318,7 +341,22 @@ export function ScannerPage() {
         settings.width && settings.height
           ? `${settings.width}×${settings.height}`
           : "resolusi tidak diketahui";
-      setCameraInfo(`${preferredCamera.label || "Kamera"} · ${resolution}`);
+      const settingsWithFacing = settings as MediaTrackSettings & {
+        facingMode?: string;
+      };
+      if (
+        !requestedFacing &&
+        (settingsWithFacing.facingMode === "environment" ||
+          settingsWithFacing.facingMode === "user")
+      ) {
+        facingModeRef.current = settingsWithFacing.facingMode;
+      }
+      const cameraLabel = requestedFacing
+        ? requestedFacing === "environment"
+          ? "Kamera belakang"
+          : "Kamera depan"
+        : preferredCamera?.label || "Kamera";
+      setCameraInfo(`${cameraLabel} · ${resolution}`);
 
       // Some mobile browsers only reveal all cameras after the first stream.
       try {
@@ -358,7 +396,20 @@ export function ScannerPage() {
   };
 
   const switchCamera = async () => {
-    if (isProcessing || cameras.length < 2) return;
+    if (isProcessing) return;
+
+    // Some mobile browsers report only one camera. Fall back to facingMode.
+    if (cameras.length < 2) {
+      if (!isMobileDevice) return;
+      const nextFacing = facingModeRef.current === "environment" ? "user" : "environment";
+      facingModeRef.current = nextFacing;
+      if (cameraActive) {
+        await stopCamera();
+        await startCamera(null, nextFacing);
+      }
+      return;
+    }
+
     const next = pickNextCamera(cameras, selectedCameraId);
     if (!next) return;
 
@@ -731,7 +782,7 @@ export function ScannerPage() {
                 type="button"
                 className="button-quiet button-compact"
                 onClick={() => void switchCamera()}
-                disabled={cameras.length < 2 || isProcessing}
+                disabled={isProcessing || (!isMobileDevice && cameras.length < 2)}
               >
                 <SwitchCamera size={14} aria-hidden="true" /> Ganti kamera
               </button>

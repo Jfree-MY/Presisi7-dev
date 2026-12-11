@@ -8,6 +8,7 @@ Status per 12 Desember 2026. Perbaikan untuk webcam yang menampilkan preview tet
 
 - **Pemilih kamera** di halaman scanner. Pilihan disimpan di `localStorage` dan dipakai lagi pada kunjungan berikutnya.
 - Tombol **Ganti kamera** untuk berpindah depan/belakang, termasuk saat kamera sedang aktif (stream dihentikan lalu dimulai ulang).
+- Jika browser ponsel hanya melaporkan satu kamera, tombol yang sama memakai `facingMode` (`environment`/`user`) sebagai fallback.
 - Daftar kamera diperbarui setelah stream pertama aktif; beberapa browser ponsel baru menampilkan semua kamera setelah izin diberikan.
 - Pemilihan default tidak lagi memakai kamera terakhir. Kamera virtual (OBS, Snap, ManyCam, DroidCam, Iriun, dsb.) dilewati bila ada kamera fisik.
 - Izin kamera diminta lebih dulu bila label perangkat masih kosong.
