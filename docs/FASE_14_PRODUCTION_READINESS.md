@@ -33,8 +33,10 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 
 ### Produksi
 
-- Frontend: **Cloudflare Pages** `https://presisi7-ejq.pages.dev` (project `presisi7-ejq`), deploy manual dengan Wrangler.
+- Frontend: **Cloudflare Pages** `https://presisi7-ejq.pages.dev` (project `presisi7`), deploy manual dengan Wrangler.
 - Verifikasi 11 Desember 2026: asset build cocok dengan `dist` lokal, deep link `/dashboard` dan `/ganti-password` mengembalikan `200`, dan E2E terhadap produksi lulus 13 langkah dengan 0 console error serta 0 respons gagal.
+- Auth URL Configuration sudah memuat domain Cloudflare.
+- Scheduler GitHub Actions berhasil pada 11 Desember 2026 14:09 WIB: `job_runs` mencatat `processed=1`, `skipped=7`, `failed=0`, dan satu siswa tanpa presensi tercatat `alpa` pada tanggal tersebut.
 
 ### Kualitas kode
 
@@ -55,10 +57,9 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 
 ## Langkah manual yang tersisa
 
-1. Tambahkan `https://presisi7-ejq.pages.dev` ke **Supabase → Authentication → URL Configuration** (Site URL dan Redirect URLs).
-2. Pasang secret GitHub `SUPABASE_URL` dan `CRON_SECRET`, lalu aktifkan workflow `alpa-scheduler`.
-3. Deploy ulang Edge Function setiap kali kodenya berubah.
-4. Siapkan backup database sesuai paket Supabase.
-5. Deploy ulang frontend dengan `npx wrangler pages deploy dist --project-name presisi7 --branch main` setiap ada perubahan.
+1. Siapkan backup database sesuai paket Supabase (lihat `docs/DEPLOY_CHECKLIST.md`).
+2. Deploy ulang Edge Function setiap kali kodenya berubah.
+3. Deploy ulang frontend dengan `npx wrangler pages deploy dist --project-name presisi7 --branch main` setiap ada perubahan.
+4. Tinjau `job_runs` dan audit secara berkala untuk memastikan scheduler tetap berjalan.
 
 Tidak ada fitur inti yang belum diimplementasikan. Proyek siap mengikuti `docs/DEPLOY_CHECKLIST.md`.

@@ -41,6 +41,8 @@ Service role key **tidak boleh** masuk frontend. Hanya Edge Function yang memaka
 
 - Cek workflow: tab **Actions** → *Presisi7 daily alpa scheduler* → **Run workflow** untuk uji manual.
 - Log hasil ada di step summary: `ALPA_RECORDED`, `ALPA_JOB_SKIPPED`, `ALPA_JOB_ALREADY_RUNNING`, dst.
+- Workflow menampilkan **HTTP status** dan body respons. `HTTP 403` berarti `CRON_SECRET` di GitHub tidak sama dengan secret Supabase; reset keduanya. `curl exit code 43` biasanya karena secret membawa newline; workflow sekarang membersihkan CR/LF otomatis.
+- Run sukses pertama di produksi: 11 Desember 2026 14:09 WIB (`processed=1`, `skipped=7`, `failed=0`).
 - Alternatif bila GitHub Actions tidak dipakai: cron-job.org atau Cloudflare Worker cron, dengan request yang sama:
 
   ```bash
