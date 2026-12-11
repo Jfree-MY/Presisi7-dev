@@ -37,19 +37,21 @@ Service role key **tidak boleh** masuk frontend. Hanya Edge Function yang memaka
 
 ## 3. Scheduler alpa harian
 
-`mark-daily-alpa` dipanggil tiap 15 menit. RPC di dalamnya sudah idempoten per `run_id`, melewati hari libur/tanpa jadwal, dan tidak menimpa kehadiran yang sudah tercatat. Menjalankan berkali-kali aman dan murah.
+Pemicu utama adalah **Supabase pg_cron**, job `presisi7-daily-alpa`, setiap 15 menit:
 
-- Cek workflow: tab **Actions** → *Presisi7 daily alpa scheduler* → **Run workflow** untuk uji manual.
-- Log hasil ada di step summary: `ALPA_RECORDED`, `ALPA_JOB_SKIPPED`, `ALPA_JOB_ALREADY_RUNNING`, dst.
-- Workflow menampilkan **HTTP status** dan body respons. `HTTP 403` berarti `CRON_SECRET` di GitHub tidak sama dengan secret Supabase; reset keduanya. `curl exit code 43` biasanya karena secret membawa newline; workflow sekarang membersihkan CR/LF otomatis.
-- Run sukses pertama di produksi: 11 Desember 2026 14:09 WIB (`processed=1`, `skipped=7`, `failed=0`).
-- Alternatif bila GitHub Actions tidak dipakai: cron-job.org atau Cloudflare Worker cron, dengan request yang sama:
+```sql
+select cron.schedule('presisi7-daily-alpa', '*/15 * * * *', 'select public.rpc_mark_daily_alpa();');
+```
 
-  ```bash
-  curl -X POST "https://<ref>.supabase.co/functions/v1/mark-daily-alpa" \
-    -H "Content-Type: application/json" \
-    -H "x-cron-secret: $CRON_SECRET" -d '{}'
+RPC di dalamnya idempoten per `run_id`, melewati hari libur/tanpa jadwal, memakai cutoff `max(default_alpa_cutoff_time, check_in_end)`, dan tidak menimpa kehadiran yang sudah tercatat. Menjalankan berkali-kali aman.
+
+- Cek job aktif:
+  ```sql
+  select jobid, jobname, schedule, active from cron.job;
   ```
+- Uji manual langsung dari SQL: `select public.rpc_mark_daily_alpa();`
+- GitHub Actions `alpa-scheduler.yml` kini **hanya manual** (`workflow_dispatch`) sebagai cadangan, memanggil Edge Function `mark-daily-alpa` dengan header `x-cron-secret`.
+- Detail lengkap ada di `docs/FASE_17_SUPABASE_CRON.md`.
 
 ### Monitoring job
 
@@ -63,7 +65,7 @@ limit 20;
 Tindak lanjut:
 
 - `status = 'failed'` → cek `detail->>'error'`. `SCHOOL_SETTINGS_MISSING` berarti baris `school_settings` id 1 hilang.
-- Tidak ada baris baru beberapa jam pada hari sekolah → cek workflow Actions dan secret `CRON_SECRET`.
+- Tidak ada baris baru beberapa jam pada hari sekolah → cek `cron.job` (`active = true`), `cron.job_run_details`, dan pastikan ekstensi `pg_cron` aktif.
 - Alpa tidak terbentuk padahal hari sekolah → pastikan kalender tidak menandai hari itu `holiday`/`no_school` dan jadwal kelas aktif.
 
 Uji manual dari mesin lokal:

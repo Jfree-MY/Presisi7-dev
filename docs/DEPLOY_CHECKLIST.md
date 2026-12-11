@@ -62,6 +62,7 @@ Pastikan `consoleErrors` kosong dan `failedResponses` kosong. Jalankan `P7_E2E_M
    - Fungsi trigger (`set_updated_at`, `prevent_append_only_mutation`, `notify_*`) tidak memiliki grant `EXECUTE` untuk `anon`/`authenticated`.
    - Kolom `profiles.must_change_password` ada, dan `authenticated` memiliki grant `SELECT` untuk kolom itu.
    - RPC `rpc_mark_password_changed` ada dan hanya dapat dieksekusi `authenticated`.
+   - Ekstensi `pg_cron` aktif dan `cron.job` memuat `presisi7-daily-alpa` dengan jadwal `*/15 * * * *` dan `active = true`.
    - Security Advisor tidak menampilkan temuan level `ERROR`.
 5. Jalankan `schema_invariants.sql`, `school_settings_smoke.sql`, `notifications_smoke.sql`, dan `password_change_smoke.sql`. Semuanya berjalan di dalam transaksi dan diakhiri rollback, jadi tidak mengubah data.
 
@@ -100,8 +101,8 @@ npx supabase secrets set CRON_SECRET="<random-panjang>" --linked
    - Bucket `leave-attachments` tetap privat.
    - Cek policy agar siswa hanya mengunggah ke folder miliknya.
 4. Scheduler:
-   - Workflow `.github/workflows/alpa-scheduler.yml` aktif.
-   - Secret repositori `SUPABASE_URL` dan `CRON_SECRET` sama dengan nilai Supabase.
+   - Ekstensi `pg_cron` aktif dan job `presisi7-daily-alpa` berjalan `*/15 * * * *` (lihat `docs/FASE_17_SUPABASE_CRON.md`).
+   - Workflow `.github/workflows/alpa-scheduler.yml` hanya untuk manual. Bila dipakai, secret repositori `SUPABASE_URL` dan `CRON_SECRET` harus sama dengan Supabase.
 5. Realtime:
    - Tabel `notifications` terdaftar di publikasi `supabase_realtime` agar badge diperbarui tanpa memuat ulang.
 
@@ -173,14 +174,18 @@ Gunakan akun nyata, bukan akun uji sementara.
 
 - Pairing perangkat baru berhasil dan dapat dicabut.
 - Scan QR menghasilkan check-in atau check-out sesuai jadwal.
-- Job alpa manual:
+- Job alpa manual dari SQL:
+  ```sql
+  select public.rpc_mark_daily_alpa();
+  ```
+- Job alpa manual lewat Edge Function (cadangan):
   ```powershell
   Invoke-RestMethod -Method Post `
     -Uri "https://<project>.supabase.co/functions/v1/mark-daily-alpa" `
     -Headers @{ "x-cron-secret" = "<secret>" } `
     -ContentType "application/json" -Body '{}'
   ```
-- Cek `job_runs` dan audit `attendance.auto_alpa`.
+- Cek `cron.job`, `job_runs`, dan audit `attendance.auto_alpa`.
 
 ## 7. Setelah verifikasi
 

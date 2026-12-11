@@ -8,7 +8,7 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 
 | Item | Hasil |
 | --- | --- |
-| Migrasi lokal vs remote | 42 migrasi sejajar (`0001`–`0042`) |
+| Migrasi lokal vs remote | 43 migrasi sejajar (`0001`–`0043`) |
 | RLS | Aktif di semua tabel `public`; `anon` tanpa hak tabel |
 | Grant tulis | Tidak ada insert/update/delete langsung untuk `authenticated` |
 | Skema privat | `presisi7_private` tidak dapat diakses `anon`/`authenticated` |
@@ -36,7 +36,7 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 - Frontend: **Cloudflare Pages** `https://presisi7-ejq.pages.dev` (project `presisi7`), deploy manual dengan Wrangler.
 - Verifikasi 11 Desember 2026: asset build cocok dengan `dist` lokal, deep link `/dashboard` dan `/ganti-password` mengembalikan `200`, dan E2E terhadap produksi lulus 13 langkah dengan 0 console error serta 0 respons gagal.
 - Auth URL Configuration sudah memuat domain Cloudflare.
-- Scheduler GitHub Actions berhasil pada 11 Desember 2026 14:09 WIB: `job_runs` mencatat `processed=1`, `skipped=7`, `failed=0`, dan satu siswa tanpa presensi tercatat `alpa` pada tanggal tersebut.
+- Scheduler alpa: **Supabase pg_cron** job `presisi7-daily-alpa` setiap 15 menit. Uji sementara per menit berhasil menulis `job_runs` (`processed=0`, `skipped=9`); jadwal dikembalikan ke `*/15`. GitHub Actions hanya cadangan manual.
 
 ### Kualitas kode
 
@@ -53,7 +53,7 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 ### Dokumentasi
 
 - `README.md` memuat daftar migrasi hingga `0042` dan status implementasi terbaru.
-- `docs/DEPLOY_CHECKLIST.md`, `docs/OPERASIONAL.md`, dan catatan fase `FASE_2`–`FASE_16` tersedia.
+- `docs/DEPLOY_CHECKLIST.md`, `docs/OPERASIONAL.md`, dan catatan fase `FASE_2`–`FASE_17` tersedia.
 
 ## Langkah manual yang tersisa
 

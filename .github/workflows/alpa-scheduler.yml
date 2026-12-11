@@ -1,12 +1,10 @@
 name: Presisi7 daily alpa scheduler
 
-# Memanggil Edge Function mark-daily-alpa. Aman dijalankan berkali-kali:
+# Pemicu utama sekarang Supabase pg_cron (job presisi7-daily-alpa).
+# Workflow ini hanya untuk menjalankan job secara manual sebagai cadangan.
 # RPC rpc_mark_daily_alpa melewati hari libur, hari tanpa jadwal,
 # dan siswa yang sudah punya catatan kehadiran.
 on:
-  schedule:
-    # Setiap 15 menit. Jam 22:00-10:00 WIB menghasilkan skip yang murah.
-    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 concurrency:

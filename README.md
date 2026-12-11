@@ -76,12 +76,13 @@ Migrasi yang sudah diterapkan pada **Presisi7-dev**:
 - `0040_notification_recipients.sql`
 - `0041_security_hardening.sql`
 - `0042_force_password_change.sql`
+- `0043_supabase_alpa_scheduler.sql`
 
 `supabase db reset` harus dijalankan pada database development kosong. Jangan menjalankan reset pada production. Migration yang telah diterapkan di production tidak boleh diedit; buat migration baru.
 
 ## Status implementasi
 
-**Selesai dan terverifikasi:** struktur Vite/React, strict TypeScript, Supabase client bertipe, auth session provider, route guards, AppShell dengan navigasi mobile, dashboard, Data Master (tahun ajaran, wali kelas, kelas, siswa), edit/pindah kelas siswa, jadwal, kalender, kartu QR dan cetak PDF, pengelolaan perangkat dengan pairing, scanner kamera dan input token, akun wali kelas dan siswa lewat Edge Function, impor `.xlsx`, filter dan pagination, hapus kelas/wali/siswa massal, portal siswa, pengajuan izin/sakit dengan filter admin, audit log, pengaturan sekolah beraudit, presensi manual/koreksi, notifikasi in-app realtime, kebijakan password dan pemeriksaan HaveIBeenPwned, kewajiban ganti password sementara saat login pertama, pemuatan bundle bertahap per halaman, serta penanganan error dan pemulihan chunk setelah deploy.
+**Selesai dan terverifikasi:** struktur Vite/React, strict TypeScript, Supabase client bertipe, auth session provider, route guards, AppShell dengan navigasi mobile, dashboard, Data Master (tahun ajaran, wali kelas, kelas, siswa), edit/pindah kelas siswa, jadwal, kalender, kartu QR dan cetak PDF, pengelolaan perangkat dengan pairing, scanner kamera dan input token, akun wali kelas dan siswa lewat Edge Function, impor `.xlsx`, filter dan pagination, hapus kelas/wali/siswa massal, portal siswa, pengajuan izin/sakit dengan filter admin, audit log, pengaturan sekolah beraudit, presensi manual/koreksi, notifikasi in-app realtime, kebijakan password dan pemeriksaan HaveIBeenPwned, kewajiban ganti password sementara saat login pertama, scheduler alpa harian via Supabase pg_cron, pemuatan bundle bertahap per halaman, serta penanganan error dan pemulihan chunk setelah deploy.
 
 **Kontrak RPC:** lihat [`docs/FASE_2_RPC_CONTRACT.md`](docs/FASE_2_RPC_CONTRACT.md).
 
