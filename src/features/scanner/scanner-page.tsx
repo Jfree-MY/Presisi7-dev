@@ -31,6 +31,7 @@ import { pickNextCamera, selectPreferredCamera, type CameraOption } from "./came
 import { playScanFeedback, unlockScanAudio } from "./beep";
 import { submitScan, type ScanData } from "./scan";
 import { normalizeScannedToken } from "./token";
+import { releaseScreenWakeLock, requestScreenWakeLock } from "./wake-lock";
 
 type AppRole = Database["public"]["Enums"]["app_role"];
 
@@ -55,6 +56,7 @@ type PairResult = {
 const CAMERA_STORAGE_KEY = "presisi7:scanner-camera";
 const COMPAT_STORAGE_KEY = "presisi7:scanner-compat";
 const SOUND_STORAGE_KEY = "presisi7:scanner-sound";
+const MODE_STORAGE_KEY = "presisi7:scanner-mode";
 
 function readStoredCameraId(): string {
   try {
@@ -77,6 +79,17 @@ function readStoredSoundMode(): boolean {
     return window.localStorage.getItem(SOUND_STORAGE_KEY) !== "0";
   } catch {
     return true;
+  }
+}
+
+function readStoredMode(): string {
+  try {
+    const stored = window.localStorage.getItem(MODE_STORAGE_KEY);
+    return stored === "check_in" || stored === "check_out" || stored === "auto"
+      ? stored
+      : "auto";
+  } catch {
+    return "auto";
   }
 }
 
@@ -134,7 +147,7 @@ const timeFormatter = new Intl.DateTimeFormat("id-ID", {
 export function ScannerPage() {
   const [device, setDevice] = useState<StoredDevice | null>(() => getStoredDevice());
   const [pairCode, setPairCode] = useState("");
-  const [mode, setMode] = useState("auto");
+  const [mode, setMode] = useState(() => readStoredMode());
   const [manualToken, setManualToken] = useState("");
   const [manualError, setManualError] = useState<string | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
@@ -390,6 +403,7 @@ export function ScannerPage() {
 
       cameraActiveRef.current = true;
       setCameraActive(true);
+      void requestScreenWakeLock();
       setScanHint("Kamera aktif. Arahkan kartu QR ke dalam bingkai sampai terdeteksi.");
       scanHintTimerRef.current = window.setTimeout(() => {
         if (cameraActiveRef.current && !processingRef.current) {
@@ -402,6 +416,7 @@ export function ScannerPage() {
       scannerRef.current = null;
       cameraActiveRef.current = false;
       setCameraActive(false);
+      releaseScreenWakeLock();
       setScanHint(null);
       setCameraInfo(null);
       setCameraError(describeCameraError(error));
@@ -413,6 +428,7 @@ export function ScannerPage() {
     setCameraActive(false);
     setScanHint(null);
     setCameraInfo(null);
+    releaseScreenWakeLock();
     clearScanHintTimer();
     await stopCameraInstance();
   };
@@ -589,6 +605,16 @@ export function ScannerPage() {
   }, [isFullscreenCss]);
 
   useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "visible" && cameraActiveRef.current) {
+        void requestScreenWakeLock();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
+  useEffect(() => {
     if (!device || !isAllowed) return;
     const focusInput = () => {
       if (document.activeElement === document.body) {
@@ -657,6 +683,7 @@ export function ScannerPage() {
         scannerBufferTimerRef.current = null;
       }
       scannerBufferRef.current = "";
+      releaseScreenWakeLock();
       void stopCameraInstance();
     };
     // The scanner must be torn down exactly once on unmount.
@@ -796,8 +823,16 @@ export function ScannerPage() {
                 <select
                   aria-label="Mode scan"
                   value={mode}
-                  onChange={(event) => setMode(event.target.value)}
-                  disabled={cameraActive || isProcessing}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setMode(next);
+                    try {
+                      window.localStorage.setItem(MODE_STORAGE_KEY, next);
+                    } catch {
+                      // Storage can be unavailable in private mode.
+                    }
+                  }}
+                  disabled={isProcessing}
                 >
                   <option value="auto">Otomatis</option>
                   <option value="check_in">Masuk</option>

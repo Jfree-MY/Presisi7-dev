@@ -61,6 +61,8 @@ Barcode NIS 1D belum didukung karena token QR berbeda dari NIS. Jika dibutuhkan,
   - riwayat sesi tetap terlihat,
   - tombol berubah menjadi **Keluar**; tombol `Escape` juga keluar dari mode CSS.
 - Layout otomatis menumpuk pada layar sempit; pada TV/monitor lebar memakai dua kolom.
+- **Wake lock** diminta saat kamera aktif agar layar TV/tablet tidak tidur. Wake lock dilepas saat kamera dihentikan atau halaman ditinggalkan, dan diminta ulang saat tab kembali terlihat (browser yang mendukung).
+- Mode scan (`Otomatis`/`Masuk`/`Pulang`) dapat diganti saat kamera aktif dan pilihan terakhir disimpan di `localStorage`.
 
 ## Performa scan
 
@@ -85,4 +87,5 @@ Barcode NIS 1D belum didukung karena token QR berbeda dari NIS. Jika dibutuhkan,
 - Unit test `src/features/scanner/camera.test.ts`: prioritas kamera tersimpan, melewati kamera virtual, fallback ke kamera pertama, dan pemilihan kamera depan/belakang.
 - Uji browser dengan kamera palsu: kamera aktif 1280×720, tombol **Ganti kamera** beralih ke `facingMode` belakang, **Layar penuh** masuk native fullscreen, tombol keluar mengembalikan layout, dan 0 console error.
 - Uji pemrosesan token: riwayat menampilkan durasi (`236 ms` pada uji error) dan tidak ada console error.
+- Uji mode scan: dropdown tetap aktif saat kamera berjalan; pilihan `check_out` tetap tersimpan setelah reload. `navigator.wakeLock` terdeteksi pada Chrome.
 - Uji manual: webcam (mode normal dan kompatibilitas), scanner USB (Enter/Tab), bunyi sukses/gagal, serta tampilan TV/monitor eksternal.
