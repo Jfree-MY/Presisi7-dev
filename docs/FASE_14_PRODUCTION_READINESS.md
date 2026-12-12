@@ -8,7 +8,7 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 
 | Item | Hasil |
 | --- | --- |
-| Migrasi lokal vs remote | 45 migrasi sejajar (`0001`–`0045`) |
+| Migrasi lokal vs remote | 46 migrasi sejajar (`0001`–`0046`) |
 | RLS | Aktif di semua tabel `public`; `anon` tanpa hak tabel |
 | Grant tulis | Tidak ada insert/update/delete langsung untuk `authenticated` |
 | Skema privat | `presisi7_private` tidak dapat diakses `anon`/`authenticated` |

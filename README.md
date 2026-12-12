@@ -79,6 +79,7 @@ Migrasi yang sudah diterapkan pada **Presisi7-dev**:
 - `0043_supabase_alpa_scheduler.sql`
 - `0044_maintenance_cleanup.sql`
 - `0045_scheduler_health.sql`
+- `0046_audit_action_index.sql`
 
 `supabase db reset` harus dijalankan pada database development kosong. Jangan menjalankan reset pada production. Migration yang telah diterapkan di production tidak boleh diedit; buat migration baru.
 
