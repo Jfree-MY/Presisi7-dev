@@ -14,6 +14,7 @@ import { getSupabase } from "../../lib/supabase";
 import { unwrapRpc } from "../../lib/rpc";
 import { useSchoolFormula } from "../../lib/school-settings";
 import { useMasterData } from "../master-data/queries";
+import { SchedulerHealthPanel } from "./scheduler-health-panel";
 import {
   addDays,
   buildTrendPoints,
@@ -292,6 +293,10 @@ export function DashboardPage() {
                 <Users size={16} aria-hidden="true" /> Kelola kelas dan siswa
               </Link>
             </section>
+          ) : null}
+
+          {role === "admin" || role === "petugas_tu" ? (
+            <SchedulerHealthPanel enabled />
           ) : null}
 
           {canReviewRequests ? (

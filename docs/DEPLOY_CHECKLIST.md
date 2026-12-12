@@ -71,8 +71,9 @@ Pastikan `consoleErrors` kosong dan `failedResponses` kosong. Jalankan `P7_E2E_M
    - RPC `rpc_mark_password_changed` ada dan hanya dapat dieksekusi `authenticated`.
    - Ekstensi `pg_cron` aktif dan `cron.job` memuat `presisi7-daily-alpa` dengan jadwal `*/15 * * * *` dan `active = true`.
    - `cron.job` juga memuat `presisi7-maintenance-cleanup` dengan jadwal `0 3 * * 0` dan `active = true`.
+   - RPC `rpc_scheduler_health` ada dan hanya dapat dieksekusi admin/TU.
    - Security Advisor tidak menampilkan temuan level `ERROR`.
-5. Jalankan `schema_invariants.sql`, `school_settings_smoke.sql`, `notifications_smoke.sql`, `password_change_smoke.sql`, dan `maintenance_cleanup_smoke.sql`. Semuanya berjalan di dalam transaksi dan diakhiri rollback, jadi tidak mengubah data.
+5. Jalankan `schema_invariants.sql`, `school_settings_smoke.sql`, `notifications_smoke.sql`, `password_change_smoke.sql`, `maintenance_cleanup_smoke.sql`, dan `scheduler_health_smoke.sql`. Semuanya berjalan di dalam transaksi dan diakhiri rollback, jadi tidak mengubah data.
 
 ## 3. Edge Function
 
@@ -152,6 +153,7 @@ Gunakan akun nyata, bukan akun uji sementara.
 
 - Login diarahkan ke `/dashboard`.
 - Dashboard menampilkan ringkasan hari ini dan kesiapan data.
+- Kartu **Scheduler alpa** tampil dengan badge status dan waktu run terakhir.
 - `/laporan` tab Harian memuat daftar siswa.
 - Tombol **Input** atau **Koreksi** membuka dialog presensi manual.
 - `/pengaturan` menampilkan nilai sekolah yang benar dan versi kebijakan.

@@ -8,7 +8,7 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 
 | Item | Hasil |
 | --- | --- |
-| Migrasi lokal vs remote | 44 migrasi sejajar (`0001`–`0044`) |
+| Migrasi lokal vs remote | 45 migrasi sejajar (`0001`–`0045`) |
 | RLS | Aktif di semua tabel `public`; `anon` tanpa hak tabel |
 | Grant tulis | Tidak ada insert/update/delete langsung untuk `authenticated` |
 | Skema privat | `presisi7_private` tidak dapat diakses `anon`/`authenticated` |
@@ -16,7 +16,7 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 | Trigger aktif | Append-only, `set_updated_at`, notifikasi, validasi enrollment semua `ENABLED` |
 | Realtime | `notifications` terdaftar di publikasi `supabase_realtime` |
 | Data sekolah | `school_settings` id=1 utuh (`SMK NEGERI 7 PANDEGLANG`, `policy_version=2`) |
-| Smoke test database | 13 file di `supabase/tests/database` lulus (transaksi + rollback) |
+| Smoke test database | 14 file di `supabase/tests/database` lulus (transaksi + rollback) |
 
 ### Edge Function
 
@@ -37,6 +37,7 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 - Verifikasi 11 Desember 2026: asset build cocok dengan `dist` lokal, deep link `/dashboard` dan `/ganti-password` mengembalikan `200`, dan E2E terhadap produksi lulus 14 langkah dengan 0 console error serta 0 respons gagal.
 - Auth URL Configuration sudah memuat domain Cloudflare.
 - Scheduler alpa: **Supabase pg_cron** job `presisi7-daily-alpa` setiap 15 menit. Uji sementara per menit berhasil menulis `job_runs` (`processed=0`, `skipped=9`); jadwal dikembalikan ke `*/15`. GitHub Actions hanya cadangan manual.
+- Dashboard admin/TU menampilkan kartu **Scheduler alpa** (RPC `rpc_scheduler_health`), badge status, dan detail run terakhir.
 - Pembersihan operasional: job `presisi7-maintenance-cleanup` Minggu 03:00 UTC; smoke test `maintenance_cleanup_smoke.sql` lulus.
 - Security headers dan CSP aktif; E2E, ekspor Excel/PDF, serta scanner diverifikasi tanpa console error.
 
@@ -46,7 +47,7 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 | --- | --- |
 | `npm run typecheck` | Lulus |
 | `npm run lint` | Lulus |
-| `npm test` | 78 test, 12 file, lulus |
+| `npm test` | 87 test, 13 file, lulus |
 | `npm run build` | Lulus |
 | `npm audit --omit=dev` | 0 kerentanan |
 | `npm run test:e2e` (produksi Cloudflare Pages) | 14 langkah, 0 console error, 0 respons gagal |

@@ -49,6 +49,8 @@ try {
 
   await step("dashboard shows readiness", async () => {
     await page.getByRole("heading", { name: "Kesiapan data" }).waitFor();
+    await page.getByRole("heading", { name: "Scheduler alpa" }).waitFor();
+    await page.locator(".scheduler-badge").waitFor();
   });
 
   await step("classes page opens from dashboard", async () => {

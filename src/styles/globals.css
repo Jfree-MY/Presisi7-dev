@@ -170,6 +170,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .readiness-todo { color: #55657E; }
 .readiness-list strong, .readiness-list span { display: block; }
 .readiness-list strong { font-size: 12px; }
+.scheduler-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800; border-radius: 20px; padding: 6px 10px; white-space: nowrap; }
+.scheduler-ok { color: #166534; background: #F0FDF4; border: 1px solid #BBF7D0; }
+.scheduler-warn { color: #92400E; background: #FFFBEB; border: 1px solid #FDE68A; }
+.scheduler-error { color: #B91C1C; background: #FEF2F2; border: 1px solid #FECACA; }
+.scheduler-detail { font-size: 13px; color: #334155; margin: 0 0 6px; line-height: 1.6; }
 .readiness-list span { color: var(--muted); font-size: 11px; margin-top: 3px; }
 .dashboard-page .button-outline { width: fit-content; }
 .dashboard-trend-panel { grid-column: 1 / -1; }

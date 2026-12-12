@@ -94,6 +94,10 @@ values (
   '00:00', '00:00', 0, '00:00', '00:01', '23:59', true
 );
 
+-- Keep the fixture independent of the real calendar (e.g. Sundays/holidays).
+delete from public.school_calendar
+where calendar_date = (clock_timestamp() at time zone 'Asia/Jakarta')::date;
+
 -- A ready check-in for the checkout test in the second class.
 insert into public.attendance (id, student_id, class_id, academic_year_id, attendance_date, status, check_in_at)
 values (

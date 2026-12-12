@@ -1125,6 +1125,10 @@ export type Database = {
         }
         Returns: Json
       }
+      rpc_scheduler_health: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       rpc_school_attendance_summary: {
         Args: { p_class_id?: string; p_end_date: string; p_start_date: string }
         Returns: Json

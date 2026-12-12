@@ -73,6 +73,16 @@ Retensi:
 
 Uji `supabase/tests/database/maintenance_cleanup_smoke.sql` menyisipkan data lama, menjalankan fungsi, dan memastikan keempat tabel dibersihkan.
 
+## Panel di dashboard
+
+- RPC `rpc_scheduler_health()` (khusus admin/TU) mengembalikan job `pg_cron`, run terakhir, dan waktu server.
+- Dashboard menampilkan kartu **Scheduler alpa** dengan badge:
+  - hijau: job aktif dan run terakhir masih segar,
+  - kuning: belum ada run, run terlambat (>45 menit), atau sebagian gagal,
+  - merah: job hilang/nonaktif atau run terakhir gagal.
+- Data diperbarui otomatis setiap 60 detik.
+- Smoke test `supabase/tests/database/scheduler_health_smoke.sql` memverifikasi akses admin, penolakan siswa, dan grant `anon`.
+
 ## Menonaktifkan sementara
 
 ```sql
