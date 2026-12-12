@@ -34,7 +34,7 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 ### Produksi
 
 - Frontend: **Cloudflare Pages** `https://presisi7-ejq.pages.dev` (project `presisi7`), deploy manual dengan Wrangler.
-- Verifikasi 11 Desember 2026: asset build cocok dengan `dist` lokal, deep link `/dashboard` dan `/ganti-password` mengembalikan `200`, dan E2E terhadap produksi lulus 13 langkah dengan 0 console error serta 0 respons gagal.
+- Verifikasi 11 Desember 2026: asset build cocok dengan `dist` lokal, deep link `/dashboard` dan `/ganti-password` mengembalikan `200`, dan E2E terhadap produksi lulus 14 langkah dengan 0 console error serta 0 respons gagal.
 - Auth URL Configuration sudah memuat domain Cloudflare.
 - Scheduler alpa: **Supabase pg_cron** job `presisi7-daily-alpa` setiap 15 menit. Uji sementara per menit berhasil menulis `job_runs` (`processed=0`, `skipped=9`); jadwal dikembalikan ke `*/15`. GitHub Actions hanya cadangan manual.
 - Pembersihan operasional: job `presisi7-maintenance-cleanup` Minggu 03:00 UTC; smoke test `maintenance_cleanup_smoke.sql` lulus.
@@ -49,7 +49,7 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 | `npm test` | 78 test, 12 file, lulus |
 | `npm run build` | Lulus |
 | `npm audit --omit=dev` | 0 kerentanan |
-| `npm run test:e2e` (produksi Cloudflare Pages) | 13 langkah, 0 console error, 0 respons gagal |
+| `npm run test:e2e` (produksi Cloudflare Pages) | 14 langkah, 0 console error, 0 respons gagal |
 | Audit aksesibilitas (axe) | 0 pelanggaran WCAG A/AA pada 7 halaman |
 | CI | `.github/workflows/ci.yml` menjalankan typecheck, lint, test, dan build |
 

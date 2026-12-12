@@ -125,6 +125,26 @@ try {
     await panel.waitFor({ state: "hidden" });
   });
 
+  await step("scanner page and fullscreen toggle", async () => {
+    await page.getByRole("link", { name: "Scanner" }).click();
+    await page.waitForURL("**/scan");
+    await page.getByRole("heading", { name: "Scan kehadiran" }).waitFor();
+    await page.getByRole("heading", { name: "Pasangkan perangkat" }).waitFor();
+
+    await page.getByRole("button", { name: "Tampilkan layar penuh" }).click();
+    await page.waitForFunction(
+      () =>
+        Boolean(document.fullscreenElement) ||
+        document.querySelector(".scanner-page")?.classList.contains("is-fullscreen"),
+    );
+    await page.getByRole("button", { name: "Keluar dari layar penuh" }).click();
+    await page.waitForFunction(
+      () =>
+        !document.fullscreenElement &&
+        !document.querySelector(".scanner-page")?.classList.contains("is-fullscreen"),
+    );
+  });
+
   if (process.env.P7_E2E_MUTATIONS === "1") {
     await step("default Sunday schedule can be set and disabled", async () => {
       await page.getByRole("link", { name: "Jadwal" }).click();
