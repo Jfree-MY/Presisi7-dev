@@ -28,6 +28,7 @@ import {
 } from "../../lib/device";
 import type { Database } from "../../lib/database.types";
 import { pickNextCamera, selectPreferredCamera, type CameraOption } from "./camera";
+import { playScanFeedback, unlockScanAudio } from "./beep";
 import { submitScan, type ScanData } from "./scan";
 import { normalizeScannedToken } from "./token";
 
@@ -53,6 +54,7 @@ type PairResult = {
 
 const CAMERA_STORAGE_KEY = "presisi7:scanner-camera";
 const COMPAT_STORAGE_KEY = "presisi7:scanner-compat";
+const SOUND_STORAGE_KEY = "presisi7:scanner-sound";
 
 function readStoredCameraId(): string {
   try {
@@ -67,6 +69,14 @@ function readStoredCompatMode(): boolean {
     return window.localStorage.getItem(COMPAT_STORAGE_KEY) === "1";
   } catch {
     return false;
+  }
+}
+
+function readStoredSoundMode(): boolean {
+  try {
+    return window.localStorage.getItem(SOUND_STORAGE_KEY) !== "0";
+  } catch {
+    return true;
   }
 }
 
@@ -137,7 +147,9 @@ export function ScannerPage() {
   const [cameras, setCameras] = useState<CameraOption[]>([]);
   const [selectedCameraId, setSelectedCameraId] = useState<string>(() => readStoredCameraId());
   const [compatMode, setCompatMode] = useState<boolean>(() => readStoredCompatMode());
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => readStoredSoundMode());
   const [cameraInfo, setCameraInfo] = useState<string | null>(null);
+  const [lastDurationMs, setLastDurationMs] = useState<number | null>(null);
 
   const scannerRef = useRef<Html5QrcodeInstance | null>(null);
   const cameraActiveRef = useRef(false);
@@ -149,6 +161,7 @@ export function ScannerPage() {
   const scannerBufferRef = useRef("");
   const scannerBufferTimerRef = useRef<number | null>(null);
   const compatModeRef = useRef(compatMode);
+  const soundEnabledRef = useRef(soundEnabled);
   const facingModeRef = useRef<"user" | "environment" | null>(null);
   const pageRef = useRef<HTMLElement | null>(null);
   const [isFullscreenCss, setIsFullscreenCss] = useState(false);
@@ -220,6 +233,7 @@ export function ScannerPage() {
     facingModeOverride?: "user" | "environment",
   ) => {
     if (scannerRef.current || !device) return;
+    unlockScanAudio();
 
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       setCameraError(
@@ -458,6 +472,8 @@ export function ScannerPage() {
 
   const processToken = async (rawToken: string, source: "camera" | "manual") => {
     if (!device || processingRef.current) return;
+    unlockScanAudio();
+    const startedAt = performance.now();
     const token = normalizeScannedToken(rawToken);
     if (!token) {
       setResult({
@@ -481,39 +497,45 @@ export function ScannerPage() {
       });
 
       if (!mountedRef.current) return;
+      const durationMs = Math.round(performance.now() - startedAt);
+      setLastDurationMs(durationMs);
       setResult({ kind: "success", data });
       setHistory((current) =>
         [
           {
             id: data.attendance_id,
             name: data.student_name,
-            detail: `${statusLabels[data.status] ?? data.status} · ${data.event_type === "check_out" ? "Pulang" : "Masuk"}`,
+            detail: `${statusLabels[data.status] ?? data.status} · ${data.event_type === "check_out" ? "Pulang" : "Masuk"} · ${durationMs} ms`,
             ok: true,
             time: timeFormatter.format(new Date(data.recorded_at)),
           },
           ...current,
         ].slice(0, 6),
       );
+      if (soundEnabledRef.current) playScanFeedback(true);
     } catch (error) {
       if (!mountedRef.current) return;
+      const durationMs = Math.round(performance.now() - startedAt);
       const code = error instanceof EdgeFunctionError ? error.code : "NETWORK_ERROR";
       const message =
         error instanceof Error
           ? error.message
           : "Scan gagal diproses. Periksa koneksi lalu coba lagi.";
+      setLastDurationMs(null);
       setResult({ kind: "error", code, message });
       setHistory((current) =>
         [
           {
             id: newUuid(),
             name: errorHints[code] ?? "Scan gagal",
-            detail: message,
+            detail: `${message} · ${durationMs} ms`,
             ok: false,
             time: timeFormatter.format(new Date()),
           },
           ...current,
         ].slice(0, 6),
       );
+      if (soundEnabledRef.current) playScanFeedback(false);
     } finally {
       processingRef.current = false;
       setIsProcessing(false);
@@ -546,6 +568,10 @@ export function ScannerPage() {
   useEffect(() => {
     compatModeRef.current = compatMode;
   }, [compatMode]);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
 
   useEffect(() => {
     const onChange = () => setIsNativeFullscreen(Boolean(document.fullscreenElement));
@@ -844,6 +870,24 @@ export function ScannerPage() {
                 Mode kompatibilitas (nonaktifkan deteksi native)
               </label>
 
+              <label className="checkbox-label scanner-compat">
+                <input
+                  type="checkbox"
+                  checked={soundEnabled}
+                  onChange={(event) => {
+                    const next = event.target.checked;
+                    setSoundEnabled(next);
+                    soundEnabledRef.current = next;
+                    try {
+                      window.localStorage.setItem(SOUND_STORAGE_KEY, next ? "1" : "0");
+                    } catch {
+                      // Storage can be unavailable in private mode.
+                    }
+                  }}
+                />
+                Bunyi
+              </label>
+
               <button
                 type="button"
                 className="button-quiet button-compact"
@@ -942,6 +986,9 @@ export function ScannerPage() {
                     <span className="scan-status">{statusLabels[result.data.status] ?? result.data.status}</span>
                     <span>{result.data.event_type === "check_out" ? "Check-out" : "Check-in"} pukul {timeFormatter.format(new Date(result.data.recorded_at))} WIB</span>
                     {result.data.replayed ? <span>Permintaan yang sama, hasil sebelumnya.</span> : null}
+                    {lastDurationMs !== null ? (
+                      <span className="field-hint">Diproses dalam {lastDurationMs} ms</span>
+                    ) : null}
                   </div>
                 </>
               ) : result?.kind === "error" ? (

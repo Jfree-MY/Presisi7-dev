@@ -71,10 +71,18 @@ Barcode NIS 1D belum didukung karena token QR berbeda dari NIS. Jika dibutuhkan,
 - Jika pause tidak didukung, scanner tetap berjalan dan resume diabaikan dengan aman.
 - Web client memanggil RPC `rpc_scan_qr_attendance` **langsung melalui PostgREST**, bukan lewat Edge Function `scan-qr`. Ini menghapus satu hop jaringan. Edge Function tetap tersedia sebagai proxy kompatibilitas untuk klien lain.
 - Benchmark dari mesin pengembangan: lewat Edge Function ±692 ms, langsung RPC ±554 ms; hemat ±140 ms per scan sebelum optimasi pause/resume.
+- Durasi proses ditampilkan pada hasil scan dan riwayat (mis. `236 ms`), sehingga operator bisa membedakan lambat karena jaringan atau karena kamera.
+
+## Umpan balik suara
+
+- Beep singkat berbasis Web Audio: nada tinggi untuk scan berhasil, nada rendah untuk scan gagal.
+- Dapat dimatikan lewat centang **Bunyi** di pengaturan scanner; pilihan disimpan di `localStorage`.
+- Audio di-unlock saat pengguna menekan tombol kamera atau memproses token, sesuai kebijakan autoplay browser.
 
 ## Pengujian
 
 - Unit test `src/features/scanner/token.test.ts`: normalisasi token, ekstraksi dari prefix/URL, penolakan input salah.
 - Unit test `src/features/scanner/camera.test.ts`: prioritas kamera tersimpan, melewati kamera virtual, fallback ke kamera pertama, dan pemilihan kamera depan/belakang.
 - Uji browser dengan kamera palsu: kamera aktif 1280×720, tombol **Ganti kamera** beralih ke `facingMode` belakang, **Layar penuh** masuk native fullscreen, tombol keluar mengembalikan layout, dan 0 console error.
-- Uji manual: webcam (mode normal dan kompatibilitas), scanner USB (Enter/Tab), serta tampilan TV/monitor eksternal.
+- Uji pemrosesan token: riwayat menampilkan durasi (`236 ms` pada uji error) dan tidak ada console error.
+- Uji manual: webcam (mode normal dan kompatibilitas), scanner USB (Enter/Tab), bunyi sukses/gagal, serta tampilan TV/monitor eksternal.
