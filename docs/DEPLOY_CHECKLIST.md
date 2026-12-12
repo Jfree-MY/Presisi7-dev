@@ -139,6 +139,10 @@ URL produksi: **`https://presisi7-ejq.pages.dev`** (project Cloudflare `presisi7
    - `/pengaturan`
    - `/audit`
 7. Pastikan deep link seperti `/dashboard` dan `/ganti-password` mengembalikan `200`, bukan 404.
+8. Verifikasi header `Content-Security-Policy` aktif dan fitur berikut tetap berjalan tanpa error konsol:
+   - login dan notifikasi realtime,
+   - ekspor `.xlsx` dan PDF dari tab Harian/Bulanan,
+   - scanner kamera dan pemrosesan token.
 
 ## 6. Smoke test setelah deploy
 

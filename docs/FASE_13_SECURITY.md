@@ -85,6 +85,27 @@ Audit `npm audit --omit=dev` menunjukkan **0 kerentanan** setelah:
 
 Tindakan: jalankan `npm audit --omit=dev` pada setiap perubahan dependensi dan pastikan hasilnya bersih.
 
+### 10. Security headers dan Content Security Policy
+
+`public/_headers` mengirim:
+
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy: camera=(self), microphone=(), geolocation=()`
+- `Content-Security-Policy`:
+  - `default-src 'self'`, `script-src 'self'`, `object-src 'none'`
+  - `style-src 'self' 'unsafe-inline'` (diperlukan untuk style inline komponen)
+  - `img-src 'self' data: blob:`, `font-src 'self' data:`
+  - `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.pwnedpasswords.com`
+  - `worker-src 'self' blob:`, `media-src 'self' blob:`
+  - `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`
+- Cache immutable untuk `/assets/*`.
+
+Verifikasi 13 Desember 2026: E2E produksi 13 langkah lulus, ekspor Excel/PDF berhasil (26.802 dan 28.010 byte), scanner kamera + RPC berjalan, semuanya tanpa console error.
+
+Tindakan: setiap menambah sumber eksternal baru (font, API, WebSocket, worker), perbarui CSP dan uji ulang login, notifikasi realtime, scanner, serta ekspor.
+
 ## Pemeriksaan yang disarankan berkala
 
 1. Jalankan Security Advisor dan pastikan tidak ada temuan `ERROR`.
@@ -93,7 +114,9 @@ Tindakan: jalankan `npm audit --omit=dev` pada setiap perubahan dependensi dan p
 4. Pastikan setiap Edge Function baru memverifikasi peran pemanggil.
 5. Uji bahwa password umum, memuat NIS/nama, atau yang pernah bocor ditolak.
 6. Jalankan `npm audit --omit=dev` dan pastikan tidak ada kerentanan pada dependensi produksi.
+7. Pastikan header CSP aktif di produksi dan ekspor Excel/PDF serta scanner tetap berjalan.
 
 ## Perubahan file
 
 - `supabase/migrations/0041_security_hardening.sql`
+- `public/_headers`

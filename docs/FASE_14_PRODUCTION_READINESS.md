@@ -38,6 +38,7 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 - Auth URL Configuration sudah memuat domain Cloudflare.
 - Scheduler alpa: **Supabase pg_cron** job `presisi7-daily-alpa` setiap 15 menit. Uji sementara per menit berhasil menulis `job_runs` (`processed=0`, `skipped=9`); jadwal dikembalikan ke `*/15`. GitHub Actions hanya cadangan manual.
 - Pembersihan operasional: job `presisi7-maintenance-cleanup` Minggu 03:00 UTC; smoke test `maintenance_cleanup_smoke.sql` lulus.
+- Security headers dan CSP aktif; E2E, ekspor Excel/PDF, serta scanner diverifikasi tanpa console error.
 
 ### Kualitas kode
 

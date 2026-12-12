@@ -65,6 +65,9 @@ if ($login.StatusCode -ne 200) { throw "$ProductionUrl/login => $($login.StatusC
 if ($login.Headers['X-Content-Type-Options'] -ne 'nosniff') {
   throw 'Header X-Content-Type-Options tidak diterapkan.'
 }
+if (-not $login.Headers['Content-Security-Policy']) {
+  throw 'Header Content-Security-Policy tidak diterapkan.'
+}
 
 foreach ($path in @('/dashboard', '/ganti-password')) {
   $response = Invoke-WebRequest "$ProductionUrl$path" -UseBasicParsing
