@@ -67,8 +67,10 @@ Barcode NIS 1D belum didukung karena token QR berbeda dari NIS. Jika dibutuhkan,
 - Saat QR terbaca, kamera **dipause** (`scanner.pause(true)`), bukan dihentikan dan diinisialisasi ulang.
 - Setelah hasil muncul (~1,2 detik), scanner **resume** (`scanner.resume()`), sehingga scan berikutnya tidak perlu membuka kamera dari awal.
 - Ini menghilangkan delay stop/start kamera yang sebelumnya terjadi pada setiap scan.
-- Overlay "Memproses token..." tetap tampil selama request ke Edge Function.
+- Overlay "Memproses token..." tetap tampil selama request ke server.
 - Jika pause tidak didukung, scanner tetap berjalan dan resume diabaikan dengan aman.
+- Web client memanggil RPC `rpc_scan_qr_attendance` **langsung melalui PostgREST**, bukan lewat Edge Function `scan-qr`. Ini menghapus satu hop jaringan. Edge Function tetap tersedia sebagai proxy kompatibilitas untuk klien lain.
+- Benchmark dari mesin pengembangan: lewat Edge Function ±692 ms, langsung RPC ±554 ms; hemat ±140 ms per scan sebelum optimasi pause/resume.
 
 ## Pengujian
 

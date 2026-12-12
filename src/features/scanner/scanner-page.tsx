@@ -18,7 +18,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { getSupabase } from "../../lib/supabase";
-import { EdgeFunctionError, invokeEdgeFunction } from "../../lib/functions";
+import { EdgeFunctionError } from "../../lib/functions";
 import { unwrapRpc } from "../../lib/rpc";
 import {
   clearStoredDevice,
@@ -28,23 +28,10 @@ import {
 } from "../../lib/device";
 import type { Database } from "../../lib/database.types";
 import { pickNextCamera, selectPreferredCamera, type CameraOption } from "./camera";
+import { submitScan, type ScanData } from "./scan";
 import { normalizeScannedToken } from "./token";
 
 type AppRole = Database["public"]["Enums"]["app_role"];
-
-type ScanData = {
-  attendance_id: string;
-  student_name: string;
-  nis: string;
-  class_name: string | null;
-  status: string;
-  event_type: string;
-  attendance_date: string;
-  recorded_at: string;
-  check_in_at: string | null;
-  check_out_at: string | null;
-  replayed: boolean;
-};
 
 type ScanResult =
   | { kind: "success"; data: ScanData }
@@ -485,12 +472,12 @@ export function ScannerPage() {
     setIsProcessing(true);
 
     try {
-      const data = await invokeEdgeFunction<ScanData>("scan-qr", {
-        raw_token: token,
-        device_id: device.id,
-        device_secret: device.secret,
+      const data = await submitScan({
+        rawToken: token,
+        deviceId: device.id,
+        deviceSecret: device.secret,
         mode,
-        idempotency_key: newUuid(),
+        idempotencyKey: newUuid(),
       });
 
       if (!mountedRef.current) return;
