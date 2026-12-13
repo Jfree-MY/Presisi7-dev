@@ -104,6 +104,8 @@ Tindakan: jalankan `npm audit --omit=dev` pada setiap perubahan dependensi dan p
 
 Verifikasi 13 Desember 2026: E2E produksi 14 langkah lulus (termasuk scanner + fullscreen), ekspor Excel/PDF berhasil (26.802 dan 28.010 byte), scanner kamera + RPC berjalan, semuanya tanpa console error.
 
+Regresi grant: `function_grants_smoke.sql` memastikan `anon` dan `PUBLIC` tidak memiliki `EXECUTE` pada fungsi mana pun, helper `presisi7_private` tidak dapat dieksekusi `authenticated`, dan setiap fungsi `SECURITY DEFINER` mematok `search_path`.
+
 Tindakan: setiap menambah sumber eksternal baru (font, API, WebSocket, worker), perbarui CSP dan uji ulang login, notifikasi realtime, scanner, serta ekspor.
 
 ## Pemeriksaan yang disarankan berkala

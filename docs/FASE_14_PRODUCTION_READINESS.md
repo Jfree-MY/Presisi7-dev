@@ -16,7 +16,8 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 | Trigger aktif | Append-only, `set_updated_at`, notifikasi, validasi enrollment semua `ENABLED` |
 | Realtime | `notifications` terdaftar di publikasi `supabase_realtime` |
 | Data sekolah | `school_settings` id=1 utuh (`SMK NEGERI 7 PANDEGLANG`, `policy_version=2`) |
-| Smoke test database | 14 file di `supabase/tests/database` lulus (transaksi + rollback) |
+| Smoke test database | 15 file di `supabase/tests/database` lulus (transaksi + rollback) |
+| Grant fungsi | `anon`/`PUBLIC` tanpa `EXECUTE`, helper `presisi7_private` tertutup untuk `authenticated`, semua `SECURITY DEFINER` memakai `search_path` (smoke test `function_grants_smoke.sql`) |
 
 ### Edge Function
 

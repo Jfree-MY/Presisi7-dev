@@ -22,6 +22,7 @@ Smoke test database, dijalankan terhadap project pengembangan:
 npx supabase db query --linked --file supabase/tests/database/schema_invariants.sql
 npx supabase db query --linked --file supabase/tests/database/school_settings_smoke.sql
 npx supabase db query --linked --file supabase/tests/database/notifications_smoke.sql
+npx supabase db query --linked --file supabase/tests/database/function_grants_smoke.sql
 ```
 
 Smoke test browser, memakai akun uji Admin:
@@ -75,7 +76,7 @@ Pastikan `consoleErrors` kosong dan `failedResponses` kosong. Jalankan `P7_E2E_M
    - `cron.job` juga memuat `presisi7-maintenance-cleanup` dengan jadwal `0 3 * * 0` dan `active = true`.
    - RPC `rpc_scheduler_health` ada dan hanya dapat dieksekusi admin/TU.
    - Security Advisor tidak menampilkan temuan level `ERROR`.
-5. Jalankan `schema_invariants.sql`, `school_settings_smoke.sql`, `notifications_smoke.sql`, `password_change_smoke.sql`, `maintenance_cleanup_smoke.sql`, dan `scheduler_health_smoke.sql`. Semuanya berjalan di dalam transaksi dan diakhiri rollback, jadi tidak mengubah data.
+5. Jalankan `schema_invariants.sql`, `school_settings_smoke.sql`, `notifications_smoke.sql`, `password_change_smoke.sql`, `maintenance_cleanup_smoke.sql`, `scheduler_health_smoke.sql`, dan `function_grants_smoke.sql`. Semuanya berjalan di dalam transaksi dan diakhiri rollback, jadi tidak mengubah data.
 
 ## 3. Edge Function
 

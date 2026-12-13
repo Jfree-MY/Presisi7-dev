@@ -116,6 +116,7 @@ supabase db query --linked --file supabase/tests/database/notifications_smoke.sq
 supabase db query --linked --file supabase/tests/database/password_change_smoke.sql
 supabase db query --linked --file supabase/tests/database/maintenance_cleanup_smoke.sql
 supabase db query --linked --file supabase/tests/database/scheduler_health_smoke.sql
+supabase db query --linked --file supabase/tests/database/function_grants_smoke.sql
 ```
 
 Workflow `.github/workflows/ci.yml` menjalankan `typecheck`, `lint`, `test`, dan `build` otomatis pada push ke `main` dan pull request.
