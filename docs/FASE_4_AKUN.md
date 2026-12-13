@@ -75,4 +75,4 @@ Role lama dinormalisasi oleh migrasi `0028_account_model.sql`: `kepala_sekolah` 
 
 ## Sisa pekerjaan akun
 
-1. Notifikasi hasil review pengajuan dan alpa yang terbentuk.
+1. ~~Notifikasi hasil review pengajuan dan alpa yang terbentuk.~~ Selesai sebagai notifikasi in-app (migrasi `0039`/`0040`).

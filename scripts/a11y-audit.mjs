@@ -17,7 +17,13 @@ const browser = await chromium.launch({
   executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
   headless: true,
 });
-const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+// Production CSP forbids inline scripts, so axe can only be injected when the
+// browser context bypasses CSP. This affects the audit runner only.
+const context = await browser.newContext({
+  viewport: { width: 1280, height: 900 },
+  bypassCSP: true,
+});
+const page = await context.newPage();
 
 async function audit(label) {
   await page.addScriptTag({ path: axePath });
@@ -55,10 +61,31 @@ try {
     ["audit", "/audit"],
     ["akun", "/akun"],
     ["akun-saya", "/akun-saya"],
+    ["scanner", "/scan"],
   ]) {
     await page.goto(`${baseUrl}${path}`, { waitUntil: "networkidle" });
     reports.push(await audit(label));
   }
+
+  await page.goto(`${baseUrl}/dashboard`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /^Notifikasi/ }).click();
+  await page.getByRole("dialog", { name: "Daftar notifikasi" }).waitFor();
+  reports.push(await audit("dialog-notifikasi"));
+  await page.keyboard.press("Escape");
+
+  await page.goto(`${baseUrl}/kelas`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /^(Kelas|Tambah kelas)$/ }).first().click();
+  await page.getByRole("dialog").waitFor();
+  reports.push(await audit("dialog-kelas"));
+  await page.keyboard.press("Escape");
+
+  await page.goto(`${baseUrl}/laporan`, { waitUntil: "networkidle" });
+  const firstRow = page.locator(".daily-table tbody tr").first();
+  await firstRow.waitFor({ timeout: 15_000 });
+  await firstRow.getByRole("button").click();
+  await page.getByRole("dialog").waitFor();
+  reports.push(await audit("dialog-absensi-manual"));
+  await page.keyboard.press("Escape");
 } finally {
   await browser.close();
 }

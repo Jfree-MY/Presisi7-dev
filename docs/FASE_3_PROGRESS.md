@@ -79,6 +79,6 @@ Tidak ada migrasi lama yang diubah. `supabase db push --dry-run` bersih sampai `
 
 ## Sisa pekerjaan
 
-1. Notifikasi (email/WA) untuk pengajuan baru dan alpa yang terbentuk.
-2. Optimasi bundle: lazy-load route berat (xlsx/jspdf/html5-qrcode/recharts) untuk menurunkan chunk utama.
-3. Manual: aktifkan leaked password protection, ganti password admin sementara, deploy Cloudflare Pages + set Site URL/Redirect URLs.
+1. ~~Notifikasi (email/WA) untuk pengajuan baru dan alpa yang terbentuk.~~ Selesai sebagai notifikasi in-app (migrasi `0039`/`0040`); email/WA tidak dipakai sesuai keputusan produk.
+2. ~~Optimasi bundle: lazy-load route berat.~~ Selesai pada FASE 11.
+3. ~~Manual: aktifkan leaked password protection, ganti password admin sementara, deploy Cloudflare Pages + set Site URL/Redirect URLs.~~ Selesai: Cloudflare Pages aktif, Site URL/Redirect URLs diatur, password admin diganti, dan penggantian password wajib diterapkan pada FASE 16. Leaked Password Protection native tetap opsional (Pro-only); aplikasi memakai minimum 8 karakter + pemeriksaan HIBP.

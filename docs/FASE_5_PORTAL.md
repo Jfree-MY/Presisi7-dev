@@ -72,5 +72,5 @@ Status per 10 Desember 2026. Halaman `/portal` membuka akses mandiri untuk akun 
 
 ## Sisa pekerjaan
 
-1. Notifikasi pengajuan dan alpa.
-2. Optimasi bundle dengan lazy-load route berat.
+1. ~~Notifikasi pengajuan dan alpa.~~ Selesai: notifikasi in-app (migrasi `0039`/`0040`), tanpa email/WA sesuai keputusan produk.
+2. ~~Optimasi bundle dengan lazy-load route berat.~~ Selesai pada FASE 11: seluruh route dimuat bertahap.

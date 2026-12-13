@@ -39,10 +39,12 @@ $env:P7_BASE_URL="http://127.0.0.1:4173"
 npm run test:e2e
 ```
 
-Audit aksesibilitas opsional (target 0 pelanggaran):
+Audit aksesibilitas opsional (target 0 pelanggaran di 8 halaman, panel notifikasi, dialog kelas, dan dialog absensi manual):
 
 ```powershell
 $env:P7_BASE_URL="https://presisi7-ejq.pages.dev"
+$env:P7_TEST_EMAIL="<akun-admin-uji>"
+$env:P7_TEST_PASSWORD="<password>"
 npm run test:a11y
 ```
 
