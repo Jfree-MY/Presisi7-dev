@@ -16,7 +16,7 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 | Trigger aktif | Append-only, `set_updated_at`, notifikasi, validasi enrollment semua `ENABLED` |
 | Realtime | `notifications` terdaftar di publikasi `supabase_realtime` |
 | Data sekolah | `school_settings` id=1 utuh (`SMK NEGERI 7 PANDEGLANG`, `policy_version=2`) |
-| Smoke test database | 15 file di `supabase/tests/database` lulus (transaksi + rollback) |
+| Smoke test database | 16 file di `supabase/tests/database` lulus (transaksi + rollback) |
 | Grant fungsi | `anon`/`PUBLIC` tanpa `EXECUTE`, helper `presisi7_private` tertutup untuk `authenticated`, semua `SECURITY DEFINER` memakai `search_path` (smoke test `function_grants_smoke.sql`) |
 
 ### Edge Function
@@ -37,7 +37,7 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 - Frontend: **Cloudflare Pages** `https://presisi7-ejq.pages.dev` (project `presisi7`), deploy manual dengan Wrangler.
 - Verifikasi 11 Desember 2026: asset build cocok dengan `dist` lokal, deep link `/dashboard` dan `/ganti-password` mengembalikan `200`, dan E2E terhadap produksi lulus 14 langkah dengan 0 console error serta 0 respons gagal.
 - Auth URL Configuration sudah memuat domain Cloudflare.
-- Scheduler alpa: **Supabase pg_cron** job `presisi7-daily-alpa` setiap 15 menit. Uji sementara per menit berhasil menulis `job_runs` (`processed=0`, `skipped=9`); jadwal dikembalikan ke `*/15`. GitHub Actions hanya cadangan manual.
+- Scheduler alpa: **Supabase pg_cron** job `presisi7-daily-alpa` setiap jam pukul :05 WIB. Cutoff mengikuti `check_out_end` jadwal efektif; `default_alpa_cutoff_time` hanya fallback. Uji sementara per menit berhasil menulis `job_runs`; jadwal dikembalikan ke per jam. GitHub Actions hanya cadangan manual.
 - Dashboard admin/TU menampilkan kartu **Scheduler otomatis** (RPC `rpc_scheduler_health`) untuk alpa harian dan pembersihan mingguan, lengkap dengan badge status dan detail run terakhir.
 - Pembersihan operasional: job `presisi7-maintenance-cleanup` Minggu 03:00 UTC; smoke test `maintenance_cleanup_smoke.sql` lulus.
 - Security headers dan CSP aktif; E2E, ekspor Excel/PDF, serta scanner diverifikasi tanpa console error.
@@ -48,7 +48,7 @@ Status per 11 Desember 2026. Pemeriksaan akhir sebelum rilis: sinkronisasi migra
 | --- | --- |
 | `npm run typecheck` | Lulus |
 | `npm run lint` | Lulus |
-| `npm test` | 93 test, 13 file, lulus |
+| `npm test` | 95 test, 13 file, lulus |
 | `npm run build` | Lulus |
 | `npm audit --omit=dev` | 0 kerentanan |
 | `npm run test:e2e` (produksi Cloudflare Pages) | 14 langkah, 0 console error, 0 respons gagal |

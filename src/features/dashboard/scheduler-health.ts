@@ -45,7 +45,7 @@ const dateTimeFormatter = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
 });
 
-const STALE_AFTER_MINUTES = 45;
+const STALE_AFTER_MINUTES = 90;
 const CLEANUP_STALE_AFTER_MINUTES = 8 * 24 * 60;
 
 function minutesSince(serverNow: string, startedAt: string): number {
@@ -88,7 +88,7 @@ export function describeSchedulerHealth(health: SchedulerHealth | null): {
     return {
       tone: "warn",
       label: "Belum ada run",
-      detail: `Jadwal ${health.job.schedule}, tetapi belum ada catatan job_runs.`,
+      detail: `Jadwal ${health.job.schedule}; belum ada catatan job_runs.`,
     };
   }
 

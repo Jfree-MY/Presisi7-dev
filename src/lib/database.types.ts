@@ -1028,7 +1028,10 @@ export type Database = {
         }
         Returns: Json
       }
-      rpc_mark_daily_alpa: { Args: { p_run_id?: string }; Returns: Json }
+      rpc_mark_daily_alpa: {
+        Args: { p_now?: string; p_run_id?: string }
+        Returns: Json
+      }
       rpc_redeem_device_pairing: {
         Args: { p_idempotency_key?: string; p_pairing_code: string }
         Returns: Json

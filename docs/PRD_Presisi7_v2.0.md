@@ -53,7 +53,7 @@ Presisi7 adalah sistem informasi kehadiran siswa berbasis kartu QR untuk sekolah
 | Rekap harian | Satu baris `attendance` per siswa per tanggal WIB. Scan masuk dan pulang dicatat sebagai dua event terpisah pada baris yang sama. |
 | Scan pulang | `require_checkout_scan=true` secara default. Jika `false`, scan kedua ditolak dengan `ALREADY_RECORDED`; mode pulang disembunyikan di UI. |
 | Status hadir | Server menentukan `hadir` atau `terlambat` dari waktu server WIB dan jadwal efektif. Client tidak boleh mengirim status hasil perhitungan. |
-| Alpa | Cron setiap 15 menit pada jendela operasional 07:00–16:00 WIB. Batas efektif kelas adalah waktu yang lebih akhir antara `default_alpa_cutoff_time` dan `check_in_end` jadwal efektif. |
+| Alpa | Cron setiap jam pukul :05 WIB. Batas efektif kelas adalah `check_out_end` jadwal efektif bila scan pulang diwajibkan; jika tidak, fallback ke waktu yang lebih akhir antara `default_alpa_cutoff_time` dan `check_in_end`. |
 | Bolos | Hanya penetapan manual oleh `admin`, `petugas_tu`, atau `petugas_piket`, dengan alasan minimal 5 karakter. Tidak pernah ditetapkan otomatis hanya karena tidak scan pulang. |
 | Izin/sakit | Pengajuan oleh `admin`, `petugas_tu`, `wali_kelas` untuk kelas binaan, dan siswa untuk dirinya jika toggle aktif. Persetujuan oleh `admin` atau `petugas_tu`. |
 | Lampiran medis | Bucket privat, maks 2 MiB, MIME allowlist JPEG/PNG/PDF. Kepala Sekolah tidak memiliki akses ke file, path, signed URL, atau isi lampiran. |
@@ -339,13 +339,13 @@ RLS bekerja pada level baris, bukan menyembunyikan kolom. Karena itu:
 - `admin-bulk-create-students`: validasi CSV, preview, idempotent import, buat akun individual, dan hasilkan file kredensial sementara dengan akses satu kali.
 
 ### 8.9 Cron `mark-daily-alpa`
-1. Scheduler berjalan tiap 15 menit pada 07:00–16:00 WIB.
+1. Scheduler berjalan tiap jam pukul :05 WIB (00:05–23:05), sehingga tetap mengikuti perubahan jadwal pulang tanpa perlu mengubah cron.
 2. Validasi autentikasi scheduler dan cegah pemanggilan publik.
 3. Abaikan hari `holiday`/`no_school`.
 4. Resolusi jadwal efektif per kelas.
-5. `effective_cutoff = GREATEST(default_alpa_cutoff_time, effective_schedule.check_in_end)`.
-6. Jika waktu WIB melewati cutoff, insert `alpa` hanya untuk siswa enrollment aktif yang belum memiliki attendance pada tanggal tersebut.
-7. Tidak menimpa `hadir`, `terlambat`, `izin`, `sakit`, atau `bolos`.
+5. Jika `require_checkout_scan = true` dan jadwal punya `check_out_end`, `effective_cutoff = check_out_end`. Jika tidak, fallback `effective_cutoff = GREATEST(default_alpa_cutoff_time, check_in_end)`.
+6. Jika waktu WIB sudah melewati cutoff, insert `alpa` hanya untuk siswa enrollment aktif yang belum memiliki attendance pada tanggal tersebut.
+7. Tidak menimpa `hadir`, `terlambat`, `izin`, `sakit`, atau `bolos`. Siswa yang sudah check-in tetapi tidak check-out tetap `hadir`/`terlambat`.
 8. Setiap record alpa menghasilkan event `auto_alpa`; audit job menyimpan ringkasan jumlah dan tanggal, bukan satu audit berisi data pribadi berlebihan.
 9. Operasi harus idempotent: job yang berjalan ulang tidak menggandakan attendance/events.
 10. Job menyimpan run id, mulai/selesai, jumlah diproses, jumlah gagal, dan error terstruktur tanpa PII.

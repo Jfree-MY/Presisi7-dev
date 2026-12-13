@@ -262,7 +262,7 @@ export function SettingsPage() {
             </div>
 
             <div className="form-field">
-              <label className="field-label" htmlFor="settings-cutoff">Cutoff alpa otomatis</label>
+              <label className="field-label" htmlFor="settings-cutoff">Cutoff alpa cadangan</label>
               <input
                 id="settings-cutoff"
                 type="time"
@@ -270,7 +270,10 @@ export function SettingsPage() {
                 onChange={(event) => setCutoff(event.target.value)}
                 disabled={saveMutation.isPending}
               />
-              <span className="field-hint">Job alpa memakai waktu ini atau batas masuk jadwal, mana yang lebih akhir.</span>
+              <span className="field-hint">
+                Dipakai hanya jika scan pulang tidak diwajibkan atau jadwal tidak punya jam pulang.
+                Jika scan pulang aktif, job alpa mengikuti batas pulang jadwal.
+              </span>
             </div>
 
             <div className="form-field form-field-full settings-checks">

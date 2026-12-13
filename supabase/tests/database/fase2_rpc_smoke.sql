@@ -369,10 +369,10 @@ begin
   where id = 1;
 
   update public.schedules
-  set on_time_until = (v_time - interval '2 hours')::time,
-      check_in_end = (v_time - interval '2 hours')::time,
-      check_out_start = (v_time - interval '1 hour')::time,
-      check_out_end = (v_time + interval '1 hour')::time
+  set on_time_until = (v_time - interval '4 hours')::time,
+      check_in_end = (v_time - interval '3 hours')::time,
+      check_out_start = (v_time - interval '2 hours')::time,
+      check_out_end = (v_time - interval '1 hour')::time
   where id = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 
   v_res := public.rpc_mark_daily_alpa('99999999-9999-4999-8999-999999999999');

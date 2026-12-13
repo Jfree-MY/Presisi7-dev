@@ -9,7 +9,7 @@ Panduan untuk menjalankan Presisi7 setelah aplikasi dipakai harian. Semua perint
 | Frontend | Cloudflare Pages `https://presisi7-ejq.pages.dev` | React/Vite statis, env `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` |
 | Database + Auth + Storage | Supabase `Presisi7-dev` (`thqtxjbrnkcbdmddeahy`) | RLS aktif, semua mutasi lewat RPC |
 | Edge Functions | Supabase | `scan-qr`, `admin-create-user`, `admin-create-student-accounts`, `admin-account-actions`, `admin-delete-accounts`, `admin-update-account`, `mark-daily-alpa` |
-| Scheduler alpa | GitHub Actions `.github/workflows/alpa-scheduler.yml` | POST tiap 15 menit dengan `x-cron-secret` |
+| Scheduler alpa | Supabase pg_cron `presisi7-daily-alpa` | Tiap jam pukul :05 WIB; GitHub Actions hanya cadangan manual |
 
 Service role key **tidak boleh** masuk frontend. Hanya Edge Function yang memakainya.
 
@@ -37,13 +37,13 @@ Service role key **tidak boleh** masuk frontend. Hanya Edge Function yang memaka
 
 ## 3. Scheduler alpa harian
 
-Pemicu utama adalah **Supabase pg_cron**, job `presisi7-daily-alpa`, setiap 15 menit:
+Pemicu utama adalah **Supabase pg_cron**, job `presisi7-daily-alpa`, setiap jam pukul :05 WIB:
 
 ```sql
-select cron.schedule('presisi7-daily-alpa', '*/15 * * * *', 'select public.rpc_mark_daily_alpa();');
+select cron.schedule('presisi7-daily-alpa', '5 * * * *', 'select public.rpc_mark_daily_alpa();');
 ```
 
-RPC di dalamnya idempoten per `run_id`, melewati hari libur/tanpa jadwal, memakai cutoff `max(default_alpa_cutoff_time, check_in_end)`, dan tidak menimpa kehadiran yang sudah tercatat. Menjalankan berkali-kali aman.
+RPC di dalamnya idempoten per `run_id`, melewati hari libur/tanpa jadwal, dan tidak menimpa kehadiran yang sudah tercatat. Cutoff mengikuti `check_out_end` jadwal efektif kelas bila scan pulang diwajibkan; bila tidak, fallback `max(default_alpa_cutoff_time, check_in_end)`. Kelas yang belum melewati cutoff dilewati, jadi perubahan jam pulang tidak perlu mengubah cron. Menjalankan berkali-kali aman.
 
 - Cek job aktif:
   ```sql
@@ -143,7 +143,7 @@ Halaman **Pengaturan** hanya untuk Admin. Di sini Admin dapat mengubah:
 
 - Nama dan jenjang sekolah
 - Formula tingkat kehadiran
-- Jam cutoff alpa otomatis
+- Jam cutoff alpa cadangan (dipakai hanya bila scan pulang tidak diwajibkan atau jadwal tidak punya jam pulang)
 - Kewajiban scan pulang
 - Izin pengajuan mandiri siswa
 

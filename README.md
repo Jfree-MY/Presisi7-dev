@@ -81,6 +81,7 @@ Migrasi yang sudah diterapkan pada **Presisi7-dev**:
 - `0045_scheduler_health.sql`
 - `0046_audit_action_index.sql`
 - `0047_scheduler_health_cleanup.sql`
+- `0048_alpa_after_checkout.sql`
 
 `supabase db reset` harus dijalankan pada database development kosong. Jangan menjalankan reset pada production. Migration yang telah diterapkan di production tidak boleh diedit; buat migration baru.
 
@@ -116,6 +117,7 @@ supabase db query --linked --file supabase/tests/database/notifications_smoke.sq
 supabase db query --linked --file supabase/tests/database/password_change_smoke.sql
 supabase db query --linked --file supabase/tests/database/maintenance_cleanup_smoke.sql
 supabase db query --linked --file supabase/tests/database/scheduler_health_smoke.sql
+supabase db query --linked --file supabase/tests/database/alpa_after_checkout_smoke.sql
 supabase db query --linked --file supabase/tests/database/function_grants_smoke.sql
 ```
 

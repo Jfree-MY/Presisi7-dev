@@ -21,7 +21,7 @@ Status per 11 Desember 2026. Halaman `/pengaturan` menjadi jalur resmi untuk men
 - Formula tingkat kehadiran:
   - Hadir + terlambat dihitung hadir
   - Hanya hadir yang dihitung hadir
-- Jam cutoff alpa otomatis
+- Jam cutoff alpa cadangan
 - Wajib scan pulang
 - Izinkan siswa mengajukan izin/sakit mandiri
 - Keterangan versi kebijakan dan waktu pembaruan terakhir

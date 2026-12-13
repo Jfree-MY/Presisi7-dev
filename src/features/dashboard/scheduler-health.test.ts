@@ -79,6 +79,31 @@ describe("describeSchedulerHealth", () => {
     expect(result.label).toMatch(/terlambat/i);
   });
 
+  it("accepts a run within the hourly freshness window", () => {
+    const result = describeSchedulerHealth(
+      health({
+        last_run: {
+          ...health().last_run!,
+          started_at: "2026-12-13T07:30:00.000Z",
+        },
+      }),
+    );
+    expect(result.tone).toBe("ok");
+  });
+
+  it("warns once the last run is 95 minutes old", () => {
+    const result = describeSchedulerHealth(
+      health({
+        last_run: {
+          ...health().last_run!,
+          started_at: "2026-12-13T07:10:00.000Z",
+        },
+      }),
+    );
+    expect(result.tone).toBe("warn");
+    expect(result.label).toMatch(/terlambat/i);
+  });
+
   it("warns on a partial run", () => {
     expect(
       describeSchedulerHealth(

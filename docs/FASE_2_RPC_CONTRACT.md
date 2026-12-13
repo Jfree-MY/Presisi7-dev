@@ -39,7 +39,7 @@ tidak membocorkan token, secret, atau keberadaan siswa di luar wewenang pemanggi
 | `rpc_list_devices(p_include_revoked boolean)` | admin, TU | Metadata perangkat tanpa `device_secret_hash`. |
 | `rpc_list_qr_tokens(p_student_id uuid, p_status text, p_limit integer, p_offset integer)` | admin, TU | Metadata token tanpa hash; filter `all`/`active`/`revoked`. |
 | `rpc_list_student_qr_status(p_class_id uuid, p_search text, p_limit integer, p_offset integer)` | admin, TU | Daftar siswa dengan status token aktif, termasuk yang belum punya token. |
-| `rpc_mark_daily_alpa(p_run_id uuid)` | `service_role` | Job alpa idempotent berdasarkan cutoff efektif per kelas. |
+| `rpc_mark_daily_alpa(p_run_id uuid default, p_now timestamptz default null)` | `service_role` | Job alpa idempotent; cutoff `check_out_end` jadwal efektif, fallback `max(default_alpa_cutoff_time, check_in_end)`. `p_now` hanya untuk pengujian database. |
 | `rpc_school_attendance_summary(p_start_date date, p_end_date date, p_class_id uuid)` | admin, TU, kepala sekolah, wali kelas | Agregat jumlah per tanggal/kelas/status tanpa identitas siswa. |
 | `rpc_list_audit_logs(p_start_date date, p_end_date date, p_action text, p_actor_id uuid, p_limit integer, p_offset integer)` | admin, TU | Admin melihat semua; TU hanya aksi attendance, request, dan QR. |
 | `rpc_save_academic_year(p_name text, p_start_date date, p_end_date date, p_activate boolean, p_idempotency_key uuid)` | admin | Membuat tahun ajaran, validasi rentang, dan mencegah overlap. |

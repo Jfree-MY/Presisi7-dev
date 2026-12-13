@@ -72,11 +72,11 @@ Pastikan `consoleErrors` kosong dan `failedResponses` kosong. Jalankan `P7_E2E_M
    - Fungsi trigger (`set_updated_at`, `prevent_append_only_mutation`, `notify_*`) tidak memiliki grant `EXECUTE` untuk `anon`/`authenticated`.
    - Kolom `profiles.must_change_password` ada, dan `authenticated` memiliki grant `SELECT` untuk kolom itu.
    - RPC `rpc_mark_password_changed` ada dan hanya dapat dieksekusi `authenticated`.
-   - Ekstensi `pg_cron` aktif dan `cron.job` memuat `presisi7-daily-alpa` dengan jadwal `*/15 * * * *` dan `active = true`.
+   - Ekstensi `pg_cron` aktif dan `cron.job` memuat `presisi7-daily-alpa` dengan jadwal `5 * * * *` dan `active = true`.
    - `cron.job` juga memuat `presisi7-maintenance-cleanup` dengan jadwal `0 3 * * 0` dan `active = true`.
    - RPC `rpc_scheduler_health` ada dan hanya dapat dieksekusi admin/TU.
    - Security Advisor tidak menampilkan temuan level `ERROR`.
-5. Jalankan `schema_invariants.sql`, `school_settings_smoke.sql`, `notifications_smoke.sql`, `password_change_smoke.sql`, `maintenance_cleanup_smoke.sql`, `scheduler_health_smoke.sql`, dan `function_grants_smoke.sql`. Semuanya berjalan di dalam transaksi dan diakhiri rollback, jadi tidak mengubah data.
+5. Jalankan `schema_invariants.sql`, `school_settings_smoke.sql`, `notifications_smoke.sql`, `password_change_smoke.sql`, `maintenance_cleanup_smoke.sql`, `scheduler_health_smoke.sql`, `alpa_after_checkout_smoke.sql`, dan `function_grants_smoke.sql`. Semuanya berjalan di dalam transaksi dan diakhiri rollback, jadi tidak mengubah data.
 
 ## 3. Edge Function
 
@@ -113,7 +113,7 @@ npx supabase secrets set CRON_SECRET="<random-panjang>" --linked
    - Bucket `leave-attachments` tetap privat.
    - Cek policy agar siswa hanya mengunggah ke folder miliknya.
 4. Scheduler:
-   - Ekstensi `pg_cron` aktif dan job `presisi7-daily-alpa` berjalan `*/15 * * * *` (lihat `docs/FASE_17_SUPABASE_CRON.md`).
+   - Ekstensi `pg_cron` aktif dan job `presisi7-daily-alpa` berjalan `5 * * * *` (lihat `docs/FASE_17_SUPABASE_CRON.md`).
    - Workflow `.github/workflows/alpa-scheduler.yml` hanya untuk manual. Bila dipakai, secret repositori `SUPABASE_URL` dan `CRON_SECRET` harus sama dengan Supabase.
 5. Realtime:
    - Tabel `notifications` terdaftar di publikasi `supabase_realtime` agar badge diperbarui tanpa memuat ulang.

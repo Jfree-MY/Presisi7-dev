@@ -42,7 +42,7 @@ export function SchedulerHealthPanel({ enabled }: Props) {
       <div className="panel-head">
         <div>
           <h2 id="scheduler-title">Scheduler otomatis</h2>
-          <p className="muted">Alpa tiap 15 menit dan pembersihan mingguan via pg_cron.</p>
+          <p className="muted">Alpa tiap jam setelah batas pulang dan pembersihan mingguan via pg_cron.</p>
         </div>
       </div>
 

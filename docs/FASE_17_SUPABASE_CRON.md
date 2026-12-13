@@ -5,15 +5,18 @@ Status per 11 Desember 2026. Pemicu utama alpa harian dipindahkan dari GitHub Ac
 ## Cara kerja
 
 - Ekstensi `pg_cron` diaktifkan pada database.
-- Job `presisi7-daily-alpa` berjalan setiap 15 menit:
+- Job `presisi7-daily-alpa` berjalan setiap jam pukul :05 WIB:
   ```sql
   select cron.schedule(
     'presisi7-daily-alpa',
-    '*/15 * * * *',
+    '5 * * * *',
     'select public.rpc_mark_daily_alpa();'
   );
   ```
-- `rpc_mark_daily_alpa` menulis `presisi7_private.job_runs`, melewati hari libur/tanpa jadwal, memakai cutoff `max(default_alpa_cutoff_time, check_in_end)`, dan tidak menimpa presensi yang sudah ada.
+- `rpc_mark_daily_alpa` menulis `presisi7_private.job_runs`, melewati hari libur/tanpa jadwal, dan tidak menimpa presensi yang sudah ada.
+- Cutoff mengikuti `check_out_end` jadwal efektif per kelas bila `require_checkout_scan = true`. Bila checkout tidak diwajibkan atau jadwal tidak punya jam pulang, dipakai fallback `max(default_alpa_cutoff_time, check_in_end)`. Kelas yang cutoff-nya belum lewat dilewati, sehingga cron tidak perlu diubah saat jam pulang berubah.
+- Siswa yang sudah check-in tetapi tidak check-out tetap `hadir`/`terlambat`; hanya siswa tanpa catatan yang dibuat `alpa`.
+- RPC menerima parameter opsional `p_now` untuk pengujian database; pemanggilan cron tanpa parameter memakai waktu server.
 - Job berjalan sebagai `postgres`, sehingga pengecekan internal RPC (`current_user in ('postgres','supabase_admin')`) terpenuhi tanpa secret HTTP.
 
 ## Verifikasi
@@ -26,7 +29,7 @@ Status per 11 Desember 2026. Pemicu utama alpa harian dipindahkan dari GitHub Ac
   ```sql
   select public.rpc_mark_daily_alpa();
   ```
-- Uji pg_cron dengan jadwal sementara per menit membuktikan job berjalan dan menulis `job_runs` (0 diproses, 9 dilewati karena presensi hari itu sudah lengkap). Jadwal dikembalikan ke `*/15` setelah uji.
+- Uji pg_cron dengan jadwal sementara per menit membuktikan job berjalan dan menulis `job_runs` (0 diproses, 9 dilewati karena presensi hari itu sudah lengkap). Jadwal dikembalikan ke per jam setelah uji.
 - Log eksekusi (jika `cron.log_run = on`):
   ```sql
   select jobid, status, return_message, start_time, end_time
@@ -47,7 +50,7 @@ limit 20;
 Tindak lanjut:
 - Tidak ada baris baru beberapa jam pada hari sekolah → cek `cron.job` (`active = true`) dan `cron.job_run_details`.
 - `status = 'failed'` → cek `detail->>'error'`.
-- Alpa tidak terbentuk → pastikan hari bukan `holiday`/`no_school` dan jadwal kelas aktif.
+- Alpa tidak terbentuk → pastikan hari bukan `holiday`/`no_school`, jadwal kelas aktif, dan jam pulang kelas sudah lewat. Cek `detail` pada `job_runs` untuk melihat `skipped`.
 
 ## GitHub Actions sebagai cadangan manual
 
@@ -79,7 +82,7 @@ Uji `supabase/tests/database/maintenance_cleanup_smoke.sql` menyisipkan data lam
 - Dashboard menampilkan kartu **Scheduler otomatis** dengan dua baris:
   - **Alpa harian** memakai `job_runs` dan badge:
     - hijau: job aktif dan run terakhir masih segar,
-    - kuning: belum ada run, run terlambat (>45 menit), atau sebagian gagal,
+    - kuning: belum ada run, run terlambat (>90 menit), atau sebagian gagal,
     - merah: job hilang/nonaktif atau run terakhir gagal.
   - **Pembersihan mingguan** memakai `cron.job_run_details` dan badge:
     - hijau: run terakhir `succeeded` dalam 8 hari terakhir,
