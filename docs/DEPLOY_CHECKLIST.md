@@ -108,7 +108,7 @@ npx supabase secrets set CRON_SECRET="<random-panjang>" --linked
 2. Authentication → Providers → Email:
    - **Minimum password length** `8` — terverifikasi 13 Desember 2026: password 7 karakter ditolak dengan `weak_password` (`length`).
    - **Leaked password protection** native hanya tersedia di paket Pro. Di paket Free, keamanan password ditangani oleh aplikasi (kebijakan + HaveIBeenPwned, lihat `docs/FASE_15_PASSWORD_POLICY.md`). Aktifkan fitur native bila nanti naik ke Pro.
-   - **Allow new users to sign up** harus **nonaktif**. Akun dibuat Admin lewat aplikasi. Per 13 Desember 2026 endpoint Auth masih melaporkan `disable_signup = false`, jadi matikan lewat Dashboard.
+   - **Allow new users to sign up** harus **nonaktif**. Akun dibuat Admin lewat aplikasi. Terverifikasi 14 Desember 2026: `disable_signup = true` dan permintaan signup publik ditolak tanpa membuat user.
 3. Storage:
    - Bucket `leave-attachments` tetap privat.
    - Cek policy agar siswa hanya mengunggah ke folder miliknya.
