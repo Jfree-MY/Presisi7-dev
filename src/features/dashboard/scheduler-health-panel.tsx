@@ -1,12 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, Clock } from "lucide-react";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { getSupabase } from "../../lib/supabase";
 import { unwrapRpc } from "../../lib/rpc";
-import { describeSchedulerHealth, type SchedulerHealth } from "./scheduler-health";
+import {
+  describeCleanupHealth,
+  describeSchedulerHealth,
+  type SchedulerHealth,
+  type SchedulerTone,
+} from "./scheduler-health";
 
 type Props = {
   enabled: boolean;
 };
+
+const toneIcon = (tone: SchedulerTone) =>
+  tone === "ok" ? (
+    <CheckCircle2 size={13} aria-hidden="true" />
+  ) : (
+    <AlertTriangle size={13} aria-hidden="true" />
+  );
 
 export function SchedulerHealthPanel({ enabled }: Props) {
   const healthQuery = useQuery({
@@ -22,29 +34,16 @@ export function SchedulerHealthPanel({ enabled }: Props) {
   });
 
   const health = healthQuery.data ?? null;
-  const status = describeSchedulerHealth(health);
+  const alpa = describeSchedulerHealth(health);
+  const cleanup = describeCleanupHealth(health);
 
   return (
     <section className="panel" aria-labelledby="scheduler-title">
       <div className="panel-head">
         <div>
-          <h2 id="scheduler-title">Scheduler alpa</h2>
-          <p className="muted">Pemicu otomatis pg_cron setiap 15 menit.</p>
+          <h2 id="scheduler-title">Scheduler otomatis</h2>
+          <p className="muted">Alpa tiap 15 menit dan pembersihan mingguan via pg_cron.</p>
         </div>
-        {healthQuery.isLoading ? (
-          <span className="scheduler-badge scheduler-warn">
-            <Clock size={13} aria-hidden="true" /> Memuat
-          </span>
-        ) : (
-          <span className={`scheduler-badge scheduler-${status.tone}`}>
-            {status.tone === "ok" ? (
-              <CheckCircle2 size={13} aria-hidden="true" />
-            ) : (
-              <AlertTriangle size={13} aria-hidden="true" />
-            )}
-            {status.label}
-          </span>
-        )}
       </div>
 
       {healthQuery.isLoading ? (
@@ -61,12 +60,39 @@ export function SchedulerHealthPanel({ enabled }: Props) {
           </button>
         </div>
       ) : (
-        <>
-          <p className="scheduler-detail">{status.detail}</p>
-          {health?.job ? (
-            <p className="field-hint">Jadwal: {health.job.schedule} · {health.job.jobname}</p>
-          ) : null}
-        </>
+        <div className="scheduler-list">
+          <div className="scheduler-item">
+            <div className="scheduler-item-head">
+              <span className="scheduler-item-label">Alpa harian</span>
+              <span className={`scheduler-badge scheduler-${alpa.tone}`}>
+                {toneIcon(alpa.tone)}
+                {alpa.label}
+              </span>
+            </div>
+            <p className="scheduler-detail">{alpa.detail}</p>
+            {health?.job ? (
+              <p className="field-hint">
+                Jadwal: {health.job.schedule} · {health.job.jobname}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="scheduler-item">
+            <div className="scheduler-item-head">
+              <span className="scheduler-item-label">Pembersihan mingguan</span>
+              <span className={`scheduler-badge scheduler-${cleanup.tone}`}>
+                {toneIcon(cleanup.tone)}
+                {cleanup.label}
+              </span>
+            </div>
+            <p className="scheduler-detail">{cleanup.detail}</p>
+            {health?.cleanup?.job ? (
+              <p className="field-hint">
+                Jadwal: {health.cleanup.job.schedule} · {health.cleanup.job.jobname}
+              </p>
+            ) : null}
+          </div>
+        </div>
       )}
     </section>
   );

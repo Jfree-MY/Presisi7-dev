@@ -175,6 +175,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .scheduler-warn { color: #92400E; background: #FFFBEB; border: 1px solid #FDE68A; }
 .scheduler-error { color: #B91C1C; background: #FEF2F2; border: 1px solid #FECACA; }
 .scheduler-detail { font-size: 13px; color: #334155; margin: 0 0 6px; line-height: 1.6; }
+.scheduler-list { display: flex; flex-direction: column; gap: 14px; }
+.scheduler-item + .scheduler-item { border-top: 1px solid #E2E8F0; padding-top: 14px; }
+.scheduler-item-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.scheduler-item-label { font-size: 12px; font-weight: 700; color: #334155; }
 .readiness-list span { color: var(--muted); font-size: 11px; margin-top: 3px; }
 .dashboard-page .button-outline { width: fit-content; }
 .dashboard-trend-panel { grid-column: 1 / -1; }

@@ -33,6 +33,12 @@ begin
   if v_res->'data'->'job' is null then
     raise exception 'Scheduler job must be returned: %', v_res;
   end if;
+  if v_res->'data'->'cleanup'->'job' is null then
+    raise exception 'Cleanup job must be returned: %', v_res;
+  end if;
+  if v_res->'data'->'cleanup'->'job'->>'jobname' <> 'presisi7-maintenance-cleanup' then
+    raise exception 'Unexpected cleanup job: %', v_res;
+  end if;
 
   perform set_config('request.jwt.claims', json_build_object('sub', v_siswa, 'role', 'authenticated')::text, true);
   v_res := public.rpc_scheduler_health();

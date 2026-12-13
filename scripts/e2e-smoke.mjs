@@ -49,8 +49,10 @@ try {
 
   await step("dashboard shows readiness", async () => {
     await page.getByRole("heading", { name: "Kesiapan data" }).waitFor();
-    await page.getByRole("heading", { name: "Scheduler alpa" }).waitFor();
-    await page.locator(".scheduler-badge").waitFor();
+    await page.getByRole("heading", { name: "Scheduler otomatis" }).waitFor();
+    await page.getByText("Alpa harian", { exact: true }).waitFor();
+    await page.getByText("Pembersihan mingguan", { exact: true }).waitFor();
+    await page.locator(".scheduler-badge").nth(1).waitFor();
   });
 
   await step("classes page opens from dashboard", async () => {

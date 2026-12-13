@@ -15,6 +15,19 @@ export type SchedulerHealth = {
     finished_at: string | null;
     detail: Record<string, unknown> | null;
   } | null;
+  cleanup?: {
+    job: {
+      jobname: string;
+      schedule: string;
+      active: boolean;
+    } | null;
+    last_run: {
+      status: string;
+      return_message: string | null;
+      started_at: string;
+      finished_at: string | null;
+    } | null;
+  };
   server_now: string;
 };
 
@@ -24,7 +37,22 @@ const timeFormatter = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
 });
 
+const dateTimeFormatter = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Jakarta",
+});
+
 const STALE_AFTER_MINUTES = 45;
+const CLEANUP_STALE_AFTER_MINUTES = 8 * 24 * 60;
+
+function minutesSince(serverNow: string, startedAt: string): number {
+  const started = new Date(startedAt);
+  const now = new Date(serverNow);
+  return Math.max(0, Math.round((now.getTime() - started.getTime()) / 60_000));
+}
 
 export function describeSchedulerHealth(health: SchedulerHealth | null): {
   tone: SchedulerTone;
@@ -65,11 +93,7 @@ export function describeSchedulerHealth(health: SchedulerHealth | null): {
   }
 
   const started = new Date(run.started_at);
-  const now = new Date(health.server_now);
-  const minutesAgo = Math.max(
-    0,
-    Math.round((now.getTime() - started.getTime()) / 60_000),
-  );
+  const minutesAgo = minutesSince(health.server_now, run.started_at);
   const time = Number.isNaN(started.getTime())
     ? "waktu tidak dikenal"
     : `${timeFormatter.format(started)} WIB`;
@@ -111,5 +135,64 @@ export function describeSchedulerHealth(health: SchedulerHealth | null): {
     tone: "ok",
     label: "Scheduler aktif",
     detail: `Terakhir ${time} · ${counts}.`,
+  };
+}
+
+export function describeCleanupHealth(health: SchedulerHealth | null): {
+  tone: SchedulerTone;
+  label: string;
+  detail: string;
+} {
+  const cleanup = health?.cleanup;
+  if (!cleanup?.job) {
+    return {
+      tone: "error",
+      label: "Job pembersihan tidak ditemukan",
+      detail: "Job presisi7-maintenance-cleanup tidak ada di pg_cron.",
+    };
+  }
+
+  if (!cleanup.job.active) {
+    return {
+      tone: "error",
+      label: "Pembersihan nonaktif",
+      detail: `Job ${cleanup.job.jobname} ada tetapi tidak aktif.`,
+    };
+  }
+
+  const run = cleanup.last_run;
+  if (!run) {
+    return {
+      tone: "warn",
+      label: "Pembersihan belum berjalan",
+      detail: `Jadwal ${cleanup.job.schedule}; run pertama belum tercatat.`,
+    };
+  }
+
+  const started = new Date(run.started_at);
+  const time = Number.isNaN(started.getTime())
+    ? "waktu tidak dikenal"
+    : `${dateTimeFormatter.format(started)} WIB`;
+
+  if (run.status !== "succeeded") {
+    return {
+      tone: "error",
+      label: "Pembersihan terakhir gagal",
+      detail: `Terakhir ${time} · ${run.return_message ?? "tanpa pesan"}.`,
+    };
+  }
+
+  if (health && minutesSince(health.server_now, run.started_at) > CLEANUP_STALE_AFTER_MINUTES) {
+    return {
+      tone: "warn",
+      label: "Pembersihan terlambat",
+      detail: `Terakhir ${time}; jadwal mingguan belum berjalan.`,
+    };
+  }
+
+  return {
+    tone: "ok",
+    label: "Pembersihan aktif",
+    detail: `Terakhir ${time}.`,
   };
 }

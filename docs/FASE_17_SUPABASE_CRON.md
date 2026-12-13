@@ -75,13 +75,18 @@ Uji `supabase/tests/database/maintenance_cleanup_smoke.sql` menyisipkan data lam
 
 ## Panel di dashboard
 
-- RPC `rpc_scheduler_health()` (khusus admin/TU) mengembalikan job `pg_cron`, run terakhir, dan waktu server.
-- Dashboard menampilkan kartu **Scheduler alpa** dengan badge:
-  - hijau: job aktif dan run terakhir masih segar,
-  - kuning: belum ada run, run terlambat (>45 menit), atau sebagian gagal,
-  - merah: job hilang/nonaktif atau run terakhir gagal.
+- RPC `rpc_scheduler_health()` (khusus admin/TU) mengembalikan status dua job `pg_cron`: alpa harian dan pembersihan mingguan, beserta run terakhir dan waktu server.
+- Dashboard menampilkan kartu **Scheduler otomatis** dengan dua baris:
+  - **Alpa harian** memakai `job_runs` dan badge:
+    - hijau: job aktif dan run terakhir masih segar,
+    - kuning: belum ada run, run terlambat (>45 menit), atau sebagian gagal,
+    - merah: job hilang/nonaktif atau run terakhir gagal.
+  - **Pembersihan mingguan** memakai `cron.job_run_details` dan badge:
+    - hijau: run terakhir `succeeded` dalam 8 hari terakhir,
+    - kuning: belum pernah berjalan atau run terakhir lebih dari 8 hari,
+    - merah: job hilang/nonaktif atau run terakhir gagal.
 - Data diperbarui otomatis setiap 60 detik.
-- Smoke test `supabase/tests/database/scheduler_health_smoke.sql` memverifikasi akses admin, penolakan siswa, dan grant `anon`.
+- Smoke test `supabase/tests/database/scheduler_health_smoke.sql` memverifikasi akses admin, penolakan siswa, keberadaan kedua job, dan grant `anon`.
 
 ## Menonaktifkan sementara
 

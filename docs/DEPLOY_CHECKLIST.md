@@ -155,7 +155,7 @@ Gunakan akun nyata, bukan akun uji sementara.
 
 - Login diarahkan ke `/dashboard`.
 - Dashboard menampilkan ringkasan hari ini dan kesiapan data.
-- Kartu **Scheduler alpa** tampil dengan badge status dan waktu run terakhir.
+- Kartu **Scheduler otomatis** tampil dengan dua badge: alpa harian dan pembersihan mingguan, lengkap dengan waktu run terakhir.
 - `/laporan` tab Harian memuat daftar siswa.
 - Tombol **Input** atau **Koreksi** membuka dialog presensi manual.
 - `/pengaturan` menampilkan nilai sekolah yang benar dan versi kebijakan.
