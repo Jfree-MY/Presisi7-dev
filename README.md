@@ -93,7 +93,7 @@ Migrasi yang sudah diterapkan pada **Presisi7-dev**:
 
 **Dokumentasi fase:** [`DEPLOY_CHECKLIST.md`](docs/DEPLOY_CHECKLIST.md), [`OPERASIONAL.md`](docs/OPERASIONAL.md), [`FASE_14_PRODUCTION_READINESS.md`](docs/FASE_14_PRODUCTION_READINESS.md), dan catatan per fase `docs/FASE_*.md`.
 
-**Sisa sebelum produksi:** langkah manual di [`docs/DEPLOY_CHECKLIST.md`](docs/DEPLOY_CHECKLIST.md), terutama menyetel **Minimum password length = 8** di dashboard Supabase. Leaked Password Protection native bersifat opsional karena hanya tersedia di paket Pro; penggantinya sudah ada di aplikasi. Tidak ada fitur inti yang belum diimplementasikan.
+**Status kesiapan produksi:** **Minimum password length = 8** terverifikasi langsung dari endpoint Auth pada 13 Desember 2026 (password 7 karakter ditolak `weak_password`). Leaked Password Protection native bersifat opsional karena hanya tersedia di paket Pro; penggantinya sudah ada di aplikasi. **Satu langkah manual tersisa:** nonaktifkan **Allow new users to sign up** di Dashboard Auth, karena endpoint saat ini masih melaporkan `disable_signup = false`. Tidak ada fitur inti yang belum diimplementasikan.
 
 ## Pemeriksaan lokal
 

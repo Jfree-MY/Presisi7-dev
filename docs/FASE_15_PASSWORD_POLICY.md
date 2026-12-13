@@ -43,7 +43,7 @@ Password akun yang dibuat otomatis oleh server (`admin-create-user`, reset passw
 
 ## Lapisan server
 
-- Set **Minimum password length = 8** di dashboard Supabase Auth. Ini manual karena bukan objek database.
+- **Minimum password length = 8** di dashboard Supabase Auth (manual karena bukan objek database). Terverifikasi 13 Desember 2026: permintaan signup dengan password 7 karakter ditolak `422 weak_password` beralasan `length`.
 - Bila sekolah naik ke paket Pro, aktifkan **Leaked Password Protection** native sebagai lapisan tambahan.
 
 ## Verifikasi

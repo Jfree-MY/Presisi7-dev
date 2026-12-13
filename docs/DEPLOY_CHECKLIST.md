@@ -106,9 +106,9 @@ npx supabase secrets set CRON_SECRET="<random-panjang>" --linked
    - **Site URL** domain produksi.
    - **Redirect URLs** domain produksi dan `http://localhost:5173/**`.
 2. Authentication → Providers → Email:
-   - Set **Minimum password length** ke `8`.
+   - **Minimum password length** `8` — terverifikasi 13 Desember 2026: password 7 karakter ditolak dengan `weak_password` (`length`).
    - **Leaked password protection** native hanya tersedia di paket Pro. Di paket Free, keamanan password ditangani oleh aplikasi (kebijakan + HaveIBeenPwned, lihat `docs/FASE_15_PASSWORD_POLICY.md`). Aktifkan fitur native bila nanti naik ke Pro.
-   - Signup publik tetap nonaktif. Akun dibuat Admin lewat aplikasi.
+   - **Allow new users to sign up** harus **nonaktif**. Akun dibuat Admin lewat aplikasi. Per 13 Desember 2026 endpoint Auth masih melaporkan `disable_signup = false`, jadi matikan lewat Dashboard.
 3. Storage:
    - Bucket `leave-attachments` tetap privat.
    - Cek policy agar siswa hanya mengunggah ke folder miliknya.
