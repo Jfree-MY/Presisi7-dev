@@ -88,5 +88,22 @@ Catatan: uji restore memakai skema `auth` tiruan secukupnya. Restore penuh ke pr
 
 - Backup sebelum migrasi besar dan minimal **sekali sebulan**.
 - Simpan di folder di luar repo, minimal 3 salinan terakhir.
+
+### Retensi otomatis
+
+`scripts\backup-db.ps1` menghapus backup lama setelah dump baru berhasil diverifikasi. Default `-Keep 3` menyisakan tiga file `.dump` terbaru beserta `.sha256` pasangannya. Hanya nama berpola `presisi7-yyyyMMdd-HHmmss.dump` yang disentuh; file lain di folder dibiarkan.
+
+```powershell
+# Simpan 6 backup terakhir
+.\scripts\backup-db.ps1 -Keep 6
+
+# Bersihkan folder tanpa membuat dump baru
+.\scripts\backup-db.ps1 -PruneOnly -Keep 3
+```
+
+Untuk backup rutin, buat Scheduled Task Windows bulanan yang menjalankan perintah di atas dengan `SUPABASE_DB_URL` disimpan sebagai environment variable mesin (bukan di repo). Periksa hasilnya di folder backup dan `Event Viewer` → Task Scheduler.
+
+Logika retensi diuji tanpa database oleh `scripts\test-backup-retention.ps1`, yang juga dijalankan pada CI.
+
 - File backup berisi data pribadi siswa. Jangan unggah ke repositori publik atau layanan tanpa enkripsi.
 - Uji restore minimal sekali sebelum tahun ajaran baru.

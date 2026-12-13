@@ -175,14 +175,17 @@ Setiap penyimpanan menaikkan versi kebijakan dan tercatat di halaman Audit sebag
 
 ## 8. Backup dan pemulihan
 
-- Supabase free tier menyediakan backup harian terbatas; untuk data penting lakukan ekspor manual berkala:
+- Project ini **tidak** memiliki backup otomatis dan PITR nonaktif. Gunakan `scripts\backup-db.ps1` untuk dump terverifikasi (checksum + `pg_restore --list`):
 
   ```powershell
-  supabase db dump --linked --data-only -f backup-data-$(Get-Date -Format yyyyMMdd).sql
+  $env:SUPABASE_DB_URL = '<session-pooler-url>'
+  .\scripts\backup-db.ps1
+  Remove-Item Env:\SUPABASE_DB_URL
   ```
 
+- Retensi default menyimpan 3 backup terbaru. Ubah dengan `-Keep <n>`; bersihkan folder tanpa membuat dump baru memakai `-PruneOnly`.
 - Simpan file backup di luar repo (jangan commit, sudah tercakup `.gitignore` bila diletakkan di root dengan pola yang sesuai).
-- Uji restore di project terpisah, bukan di `Presisi7-dev`.
+- Uji restore di project terpisah, bukan di `Presisi7-dev`. Prosedur lengkap: `docs/BACKUP_RESTORE.md`.
 
 ## 9. Troubleshooting cepat
 

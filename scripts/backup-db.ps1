@@ -1,10 +1,51 @@
 param(
   [string]$ConnectionString = $env:SUPABASE_DB_URL,
   [string]$OutputDir = (Join-Path $env:USERPROFILE 'Documents\presisi7-backups'),
-  [string]$PgBin = $env:PRESISI7_PG_BIN
+  [string]$PgBin = $env:PRESISI7_PG_BIN,
+  [int]$Keep = 3,
+  [switch]$PruneOnly
 )
 
 $ErrorActionPreference = 'Stop'
+
+if ($Keep -lt 1) {
+  throw 'Keep minimal 1.'
+}
+
+function Remove-OldBackups {
+  param(
+    [string]$Directory,
+    [int]$KeepCount
+  )
+
+  $pattern = '^presisi7-\d{8}-\d{6}\.dump$'
+  $dumps = Get-ChildItem -Path $Directory -Filter 'presisi7-*.dump' -File |
+    Where-Object { $_.Name -match $pattern } |
+    Sort-Object LastWriteTime -Descending
+
+  if ($dumps.Count -le $KeepCount) {
+    Write-Host "Retensi: $($dumps.Count) backup tersimpan, tidak ada yang dihapus."
+    return
+  }
+
+  $stale = $dumps | Select-Object -Skip $KeepCount
+  foreach ($item in $stale) {
+    Remove-Item -LiteralPath $item.FullName -Force
+    $checksum = "$($item.FullName).sha256"
+    if (Test-Path $checksum) {
+      Remove-Item -LiteralPath $checksum -Force
+    }
+    Write-Host "Retensi: dihapus $($item.Name)"
+  }
+}
+
+if ($PruneOnly) {
+  if (-not (Test-Path $OutputDir)) {
+    throw "Folder backup tidak ditemukan: $OutputDir"
+  }
+  Remove-OldBackups -Directory $OutputDir -KeepCount $Keep
+  return
+}
 
 if (-not $PgBin) {
   $candidates = @(
@@ -58,3 +99,5 @@ $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
 "$hash  $(Split-Path $file -Leaf)" | Set-Content "$file.sha256" -Encoding ascii
 Write-Host "Backup selesai: $file ($sizeMb MB)" -ForegroundColor Green
 Write-Host "SHA256: $hash"
+
+Remove-OldBackups -Directory $OutputDir -KeepCount $Keep

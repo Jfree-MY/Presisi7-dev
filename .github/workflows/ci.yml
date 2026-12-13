@@ -40,3 +40,7 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Backup retention test
+        shell: pwsh
+        run: ./scripts/test-backup-retention.ps1
