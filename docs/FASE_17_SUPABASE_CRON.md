@@ -13,7 +13,7 @@ Status per 11 Desember 2026. Pemicu utama alpa harian dipindahkan dari GitHub Ac
     'select public.rpc_mark_daily_alpa();'
   );
   ```
-- `rpc_mark_daily_alpa` menulis `presisi7_private.job_runs`, melewati hari libur/tanpa jadwal, dan tidak menimpa presensi yang sudah ada.
+- `rpc_mark_daily_alpa` menulis `presisi7_private.job_runs`, melewati hari libur/tanpa jadwal, dan tidak menimpa presensi yang sudah ada. Enrollment tanpa jadwal efektif dihitung sebagai `skipped` dan `no_schedule`, bukan `failed`; bila seluruh enrollment tidak punya jadwal, status run menjadi `skipped`.
 - Cutoff mengikuti `check_out_end` jadwal efektif per kelas bila `require_checkout_scan = true`. Bila checkout tidak diwajibkan atau jadwal tidak punya jam pulang, dipakai fallback `max(default_alpa_cutoff_time, check_in_end)`. Kelas yang cutoff-nya belum lewat dilewati, sehingga cron tidak perlu diubah saat jam pulang berubah.
 - Siswa yang sudah check-in tetapi tidak check-out tetap `hadir`/`terlambat`; hanya siswa tanpa catatan yang dibuat `alpa`.
 - RPC menerima parameter opsional `p_now` untuk pengujian database; pemanggilan cron tanpa parameter memakai waktu server.

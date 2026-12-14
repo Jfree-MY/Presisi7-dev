@@ -43,7 +43,7 @@ Pemicu utama adalah **Supabase pg_cron**, job `presisi7-daily-alpa`, setiap jam 
 select cron.schedule('presisi7-daily-alpa', '5 * * * *', 'select public.rpc_mark_daily_alpa();');
 ```
 
-RPC di dalamnya idempoten per `run_id`, melewati hari libur/tanpa jadwal, dan tidak menimpa kehadiran yang sudah tercatat. Cutoff mengikuti `check_out_end` jadwal efektif kelas bila scan pulang diwajibkan; bila tidak, fallback `max(default_alpa_cutoff_time, check_in_end)`. Kelas yang belum melewati cutoff dilewati, jadi perubahan jam pulang tidak perlu mengubah cron. Menjalankan berkali-kali aman.
+RPC di dalamnya idempoten per `run_id`, melewati hari libur/tanpa jadwal, dan tidak menimpa kehadiran yang sudah tercatat. Cutoff mengikuti `check_out_end` jadwal efektif kelas bila scan pulang diwajibkan; bila tidak, fallback `max(default_alpa_cutoff_time, check_in_end)`. Kelas yang belum melewati cutoff dilewati, jadi perubahan jam pulang tidak perlu mengubah cron. Enrollment tanpa jadwal efektif dilewati (`no_schedule`), bukan dihitung gagal; run yang seluruhnya tanpa jadwal berstatus `skipped`. Menjalankan berkali-kali aman.
 
 - Cek job aktif:
   ```sql

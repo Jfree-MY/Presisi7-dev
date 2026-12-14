@@ -7,6 +7,13 @@ begin;
 -- Fixed Thursday, independent of the real calendar.
 delete from public.school_calendar where calendar_date = date '2026-12-17';
 
+-- Simulate a day without the default-school schedule so a class with no
+-- class-specific schedule resolves to NULL. Class-level fixtures below keep
+-- their own schedules, so cutoff assertions still apply.
+update public.schedules
+set is_active = false
+where class_id is null and day_of_week = 4;
+
 create temporary table p7_test_year(id uuid) on commit drop;
 
 do $$
@@ -31,20 +38,23 @@ insert into public.classes (id, academic_year_id, name, grade_level, homeroom_te
 values
   ('b8b8b8b8-1111-4111-8111-111111111111', (select id from p7_test_year), 'X Alpa A', 10, null),
   ('b8b8b8b8-2222-4222-8222-222222222222', (select id from p7_test_year), 'X Alpa B', 10, null),
-  ('b8b8b8b8-3333-4333-8333-333333333333', (select id from p7_test_year), 'X Alpa C', 10, null);
+  ('b8b8b8b8-3333-4333-8333-333333333333', (select id from p7_test_year), 'X Alpa C', 10, null),
+  ('b8b8b8b8-4444-4444-8444-444444444444', (select id from p7_test_year), 'X Alpa D', 10, null);
 
 insert into public.students (id, nis, full_name, gender, is_active) values
   ('c8c8c8c8-1111-4111-8111-111111111111', 'ALPA-001', 'Siswa Alpa Satu', 'L', true),
   ('c8c8c8c8-2222-4222-8222-222222222222', 'ALPA-002', 'Siswa Hadir Dua', 'P', true),
   ('c8c8c8c8-3333-4333-8333-333333333333', 'ALPA-003', 'Siswa Alpa Tiga', 'L', true),
-  ('c8c8c8c8-4444-4444-8444-444444444444', 'ALPA-004', 'Siswa Fallback Empat', 'P', true);
+  ('c8c8c8c8-4444-4444-8444-444444444444', 'ALPA-004', 'Siswa Fallback Empat', 'P', true),
+  ('c8c8c8c8-5555-4555-8555-555555555555', 'ALPA-005', 'Siswa Tanpa Jadwal Lima', 'L', true);
 
 insert into public.student_enrollments (id, student_id, class_id, academic_year_id, is_active, effective_from)
 values
   ('d8d8d8d8-1111-4111-8111-111111111111', 'c8c8c8c8-1111-4111-8111-111111111111', 'b8b8b8b8-1111-4111-8111-111111111111', (select id from p7_test_year), true, date '2026-12-01'),
   ('d8d8d8d8-2222-4222-8222-222222222222', 'c8c8c8c8-2222-4222-8222-222222222222', 'b8b8b8b8-1111-4111-8111-111111111111', (select id from p7_test_year), true, date '2026-12-01'),
   ('d8d8d8d8-3333-4333-8333-333333333333', 'c8c8c8c8-3333-4333-8333-333333333333', 'b8b8b8b8-2222-4222-8222-222222222222', (select id from p7_test_year), true, date '2026-12-01'),
-  ('d8d8d8d8-4444-4444-8444-444444444444', 'c8c8c8c8-4444-4444-8444-444444444444', 'b8b8b8b8-3333-4333-8333-333333333333', (select id from p7_test_year), true, date '2026-12-01');
+  ('d8d8d8d8-4444-4444-8444-444444444444', 'c8c8c8c8-4444-4444-8444-444444444444', 'b8b8b8b8-3333-4333-8333-333333333333', (select id from p7_test_year), true, date '2026-12-01'),
+  ('d8d8d8d8-5555-4555-8555-555555555555', 'c8c8c8c8-5555-4555-8555-555555555555', 'b8b8b8b8-4444-4444-8444-444444444444', (select id from p7_test_year), true, date '2026-12-01');
 
 insert into public.schedules (
   id, class_id, day_of_week, check_in_start, on_time_until,
@@ -89,6 +99,21 @@ begin
       and attendance_date = date '2026-12-17'
   ) then
     raise exception 'Alpa dibuat sebelum batas pulang';
+  end if;
+
+  -- A class without an effective schedule is skipped, never counted as failed.
+  if (v_res->'data'->>'failed')::int <> 0 then
+    raise exception 'Kelas tanpa jadwal tidak boleh dihitung gagal: %', v_res->'data';
+  end if;
+  if (v_res->'data'->>'no_schedule')::int < 1 then
+    raise exception 'Hitungan no_schedule tidak tercatat: %', v_res->'data';
+  end if;
+  if exists (
+    select 1 from public.attendance
+    where student_id = 'c8c8c8c8-5555-4555-8555-555555555555'
+      and attendance_date = date '2026-12-17'
+  ) then
+    raise exception 'Siswa tanpa jadwal tidak boleh dibuat alpa';
   end if;
 
   -- 18:05 is after class A's 18:00 checkout end.
