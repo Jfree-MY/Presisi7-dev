@@ -407,7 +407,12 @@ export function PortalPage() {
             ) : (
               <ul className="portal-request-list">
                 {requests.map((request) => {
-                  const meta = requestStatusMeta[request.status];
+                  const meta =
+                    request.status === "pending"
+                      ? request.verified_at
+                        ? { label: "Menunggu TU", className: "req-status-pending", icon: Clock3 }
+                        : { label: "Menunggu wali", className: "req-status-pending", icon: Clock3 }
+                      : requestStatusMeta[request.status];
                   const StatusIcon = meta.icon;
                   return (
                     <li key={request.request_id}>

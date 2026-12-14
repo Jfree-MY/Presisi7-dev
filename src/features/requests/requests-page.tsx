@@ -98,6 +98,7 @@ export function RequestsPage() {
   }, [status, requestType]);
 
   const canReview = role === "admin" || role === "petugas_tu";
+  const canVerify = canReview || role === "wali_kelas";
   const canSubmit = canReview || role === "wali_kelas" || role === "siswa";
   const isAllowed = canSubmit;
   const isAdmin = role === "admin";
@@ -163,8 +164,10 @@ export function RequestsPage() {
           <h1>Izin &amp; sakit</h1>
           <p className="muted">
             {canReview
-              ? "Tinjau pengajuan dari wali kelas atau siswa. Persetujuan langsung mengisi catatan kehadiran pada tanggal terkait."
-              : "Pantau status pengajuan siswa di kelas binaan Anda."}
+              ? "Keputusan akhir setelah pengajuan diverifikasi wali kelas. Persetujuan mengisi catatan kehadiran pada tanggal terkait."
+              : role === "wali_kelas"
+                ? "Verifikasi pengajuan kelas binaan Anda, lalu teruskan ke TU/Admin untuk keputusan akhir."
+                : "Pantau status pengajuan izin/sakit Anda beserta tahap verifikasinya."}
           </p>
         </div>
         {canSubmit ? (
@@ -310,7 +313,12 @@ export function RequestsPage() {
         ) : (
           <ul className="request-list">
             {rows.map((row) => {
-              const meta = statusMeta[row.status];
+              const meta =
+                row.status === "pending"
+                  ? row.verified_at
+                    ? { label: "Menunggu TU/Admin", className: "req-status-pending", icon: Clock3 }
+                    : { label: "Menunggu wali", className: "req-status-pending", icon: Clock3 }
+                  : statusMeta[row.status];
               const StatusIcon = meta.icon;
               return (
                 <li key={row.request_id}>
@@ -341,25 +349,58 @@ export function RequestsPage() {
                         Direview {row.reviewed_by_name} · {formatTimestamp(row.reviewed_at)}
                       </span>
                     ) : null}
+                    {row.verified_at ? (
+                      <span className="request-submitted">
+                        Diverifikasi {row.verified_by_name} · {formatTimestamp(row.verified_at)}
+                      </span>
+                    ) : null}
+                    {row.verification_notes ? (
+                      <span className="request-notes">Catatan verifikasi: {row.verification_notes}</span>
+                    ) : null}
                     {row.review_notes ? <span className="request-notes">Catatan: {row.review_notes}</span> : null}
                   </div>
 
-                  {canReview && row.status === "pending" ? (
+                  {row.status === "pending" ? (
                     <div className="request-actions">
-                      <button
-                        type="button"
-                        className="button-outline button-compact"
-                        onClick={() => setReview({ request: row, decision: "approved" })}
-                      >
-                        <CheckCircle2 size={14} aria-hidden="true" /> Setujui
-                      </button>
-                      <button
-                        type="button"
-                        className="button-quiet button-compact"
-                        onClick={() => setReview({ request: row, decision: "rejected" })}
-                      >
-                        <XCircle size={14} aria-hidden="true" /> Tolak
-                      </button>
+                      {row.verified_at === null ? (
+                        <>
+                          {canVerify ? (
+                            <button
+                              type="button"
+                              className="button-outline button-compact"
+                              onClick={() => setReview({ request: row, decision: "verified" })}
+                            >
+                              <CheckCircle2 size={14} aria-hidden="true" /> Verifikasi
+                            </button>
+                          ) : null}
+                          {canVerify ? (
+                            <button
+                              type="button"
+                              className="button-quiet button-compact"
+                              onClick={() => setReview({ request: row, decision: "rejected" })}
+                            >
+                              <XCircle size={14} aria-hidden="true" /> Tolak
+                            </button>
+                          ) : null}
+                        </>
+                      ) : canReview ? (
+                        <>
+                          <button
+                            type="button"
+                            className="button-outline button-compact"
+                            onClick={() => setReview({ request: row, decision: "approved" })}
+                          >
+                            <CheckCircle2 size={14} aria-hidden="true" /> Setujui
+                          </button>
+                          <button
+                            type="button"
+                            className="button-quiet button-compact"
+                            onClick={() => setReview({ request: row, decision: "rejected" })}
+                          >
+                            <XCircle size={14} aria-hidden="true" /> Tolak
+                          </button>
+                        </>
+                      ) : null}
                     </div>
                   ) : null}
                 </li>
@@ -399,7 +440,7 @@ export function RequestsPage() {
       <RequestDialog
         open={submitOpen}
         onClose={() => setSubmitOpen(false)}
-        todayOnly={role === "siswa"}
+        studentMode={role === "siswa"}
         onSaved={(saved) => {
           setMessage(saved);
           setStatus("pending");

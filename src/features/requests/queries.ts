@@ -17,10 +17,14 @@ export type LeaveRequestRow = {
   reason: string;
   status: LeaveRequestStatus;
   review_notes: string | null;
+  verification_notes: string | null;
   created_at: string;
   reviewed_at: string | null;
+  verified_at: string | null;
   submitted_by_name: string;
   reviewed_by_name: string;
+  verified_by_name: string;
+  verification_stage: "awaiting_homeroom" | "awaiting_final" | "done";
   attachment_path: string | null;
   has_attachment: boolean;
 };

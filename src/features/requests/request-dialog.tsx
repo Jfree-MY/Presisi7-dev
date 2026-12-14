@@ -22,6 +22,10 @@ const schema = z
   .refine((values) => !values.start_date || !values.end_date || values.end_date >= values.start_date, {
     path: ["end_date"],
     message: "Tanggal selesai tidak boleh sebelum tanggal mulai.",
+  })
+  .refine((values) => values.request_type !== "izin" || values.start_date === values.end_date, {
+    path: ["end_date"],
+    message: "Izin hanya dapat diajukan untuk 1 hari.",
   });
 
 type Values = z.infer<typeof schema>;
@@ -33,7 +37,7 @@ type Props = {
   open: boolean;
   onClose: () => void;
   onSaved: (message: string) => void;
-  todayOnly?: boolean;
+  studentMode?: boolean;
   fixedStudent?: {
     studentId: string;
     studentName: string;
@@ -50,20 +54,16 @@ function todayJakarta(): string {
   }).format(new Date());
 }
 
-function formatDateLabel(value: string): string {
-  return new Intl.DateTimeFormat("id-ID", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${value}T00:00:00Z`));
+function addDays(value: string, days: number): string {
+  const date = new Date(`${value}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }
 
-export function RequestDialog({ open, onClose, onSaved, todayOnly, fixedStudent }: Props) {
+export function RequestDialog({ open, onClose, onSaved, studentMode, fixedStudent }: Props) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const restrictToToday = Boolean(todayOnly) || Boolean(fixedStudent);
+  const isStudent = Boolean(studentMode) || Boolean(fixedStudent);
   const studentsQuery = useLeaveStudents(open && !fixedStudent);
   const [serverError, setServerError] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -81,6 +81,8 @@ export function RequestDialog({ open, onClose, onSaved, todayOnly, fixedStudent 
   });
 
   const selectedStudentId = watch("student_id");
+  const requestType = watch("request_type");
+  const startDate = watch("start_date");
   const students = studentsQuery.data ?? [];
 
   useEffect(() => {
@@ -103,6 +105,11 @@ export function RequestDialog({ open, onClose, onSaved, todayOnly, fixedStudent 
       setValue("student_id", students[0]?.studentId ?? "");
     }
   }, [open, fixedStudent, selectedStudentId, students, setValue]);
+
+  useEffect(() => {
+    if (!open || requestType !== "izin" || !startDate) return;
+    setValue("end_date", startDate, { shouldValidate: false });
+  }, [open, requestType, startDate, setValue]);
 
   const mutation = useMutation({
     mutationFn: async (values: Values) => {
@@ -147,16 +154,20 @@ export function RequestDialog({ open, onClose, onSaved, todayOnly, fixedStudent 
       onClose={onClose}
       title="Ajukan izin atau sakit"
       description={
-        restrictToToday
-          ? "Pengajuan siswa hanya untuk tanggal hari ini. Ajukan pada hari kejadian agar langsung tercatat pada tanggal aktif."
-          : "Pengajuan akan menunggu review admin/TU. Rentang tanggal tidak boleh bertumpang tindih dengan pengajuan lain yang masih aktif."
+        isStudent
+          ? "Izin maksimal 1 hari, bisa untuk hari ini sampai 7 hari ke depan. Sakit mengikuti rentang surat atau rekomendasi dokter. Lampiran opsional."
+          : "Izin maksimal 1 hari. Sakit dapat diajukan sesuai rentang surat/rekomendasi dokter. Pengajuan menunggu verifikasi wali kelas lalu keputusan TU/Admin."
       }
     >
       <form
         className="form-grid"
         onSubmit={handleSubmit((values) => {
           setServerError(null);
-          mutation.mutate(values);
+          mutation.mutate(
+            values.request_type === "izin"
+              ? { ...values, end_date: values.start_date }
+              : values,
+          );
         })}
       >
         <div className="form-field form-field-full">
@@ -196,25 +207,50 @@ export function RequestDialog({ open, onClose, onSaved, todayOnly, fixedStudent 
           </select>
         </div>
 
-        {restrictToToday ? (
+        {requestType === "izin" ? (
           <div className="form-field form-field-full">
-            <span className="field-label">Tanggal pengajuan</span>
-            <p className="fixed-value">{formatDateLabel(todayJakarta())}</p>
-            <span className="field-hint">Pengajuan siswa hanya dapat dibuat untuk tanggal hari ini.</span>
+            <label className="field-label" htmlFor="request-start">Tanggal izin</label>
+            <input
+              id="request-start"
+              type="date"
+              min={isStudent ? todayJakarta() : undefined}
+              max={isStudent ? addDays(todayJakarta(), 7) : undefined}
+              {...register("start_date")}
+              aria-invalid={Boolean(errors.start_date)}
+            />
+            {errors.start_date ? <span className="field-error">{errors.start_date.message}</span> : null}
+            <span className="field-hint">
+              Izin hanya untuk 1 hari. {isStudent ? "Pilih hari ini sampai 7 hari ke depan." : ""}
+            </span>
           </div>
         ) : (
           <>
             <div className="form-field">
               <label className="field-label" htmlFor="request-start">Tanggal mulai</label>
-              <input id="request-start" type="date" {...register("start_date")} aria-invalid={Boolean(errors.start_date)} />
+              <input
+                id="request-start"
+                type="date"
+                max={isStudent ? todayJakarta() : undefined}
+                {...register("start_date")}
+                aria-invalid={Boolean(errors.start_date)}
+              />
               {errors.start_date ? <span className="field-error">{errors.start_date.message}</span> : null}
             </div>
 
             <div className="form-field">
               <label className="field-label" htmlFor="request-end">Tanggal selesai</label>
-              <input id="request-end" type="date" {...register("end_date")} aria-invalid={Boolean(errors.end_date)} />
+              <input
+                id="request-end"
+                type="date"
+                min={startDate || undefined}
+                {...register("end_date")}
+                aria-invalid={Boolean(errors.end_date)}
+              />
               {errors.end_date ? <span className="field-error">{errors.end_date.message}</span> : null}
             </div>
+            <p className="field-hint form-field-full">
+              Sakit dapat diajukan sesuai rentang surat atau rekomendasi dokter. Lampiran tidak wajib.
+            </p>
           </>
         )}
 

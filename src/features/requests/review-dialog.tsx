@@ -7,7 +7,7 @@ import { unwrapRpc } from "../../lib/rpc";
 import { newUuid } from "../../lib/uuid";
 import type { LeaveRequestRow } from "./queries";
 
-export type ReviewDecision = "approved" | "rejected";
+export type ReviewDecision = "approved" | "rejected" | "verified";
 
 type Props = {
   open: boolean;
@@ -69,14 +69,20 @@ export function ReviewDialog({ open, request, decision, onClose, onSaved }: Prop
       if (trimmed.length > 0 && trimmed.length < 5) {
         throw new Error("Catatan review minimal 5 karakter atau kosongkan.");
       }
-      const { data, error } = await getSupabase().rpc("rpc_review_attendance_request", {
-        p_request_id: request.request_id,
-        p_decision: decision,
-        ...(trimmed ? { p_review_notes: trimmed } : {}),
-        p_idempotency_key: newUuid(),
-      });
+      const { data, error } = decision === "verified"
+        ? await getSupabase().rpc("rpc_verify_attendance_request", {
+            p_request_id: request.request_id,
+            ...(trimmed ? { p_notes: trimmed } : {}),
+            p_idempotency_key: newUuid(),
+          })
+        : await getSupabase().rpc("rpc_review_attendance_request", {
+            p_request_id: request.request_id,
+            p_decision: decision,
+            ...(trimmed ? { p_review_notes: trimmed } : {}),
+            p_idempotency_key: newUuid(),
+          });
       if (error) throw error;
-      return unwrapRpc<{ applied_count: number; skipped_count: number }>(data);
+      return unwrapRpc<{ applied_count?: number; skipped_count?: number }>(data);
     },
     onSuccess: async (result) => {
       await Promise.all([
@@ -92,8 +98,10 @@ export function ReviewDialog({ open, request, decision, onClose, onSaved }: Prop
         queryClient.invalidateQueries({ queryKey: ["portal-today"] }),
       ]);
       if (decision === "approved") {
-        const skipped = result.skipped_count > 0 ? `, ${result.skipped_count} tanggal dilewati` : "";
-        onSaved(`${result.applied_count} tanggal kehadiran diperbarui${skipped}.`);
+        const skipped = (result.skipped_count ?? 0) > 0 ? `, ${result.skipped_count} tanggal dilewati` : "";
+        onSaved(`${result.applied_count ?? 0} tanggal kehadiran diperbarui${skipped}.`);
+      } else if (decision === "verified") {
+        onSaved("Pengajuan diverifikasi dan diteruskan ke TU/Admin.");
       } else {
         onSaved("Pengajuan ditolak.");
       }
@@ -108,11 +116,19 @@ export function ReviewDialog({ open, request, decision, onClose, onSaved }: Prop
     <Modal
       open={open}
       onClose={onClose}
-      title={decision === "approved" ? "Setujui pengajuan" : "Tolak pengajuan"}
+      title={
+        decision === "verified"
+          ? "Verifikasi pengajuan"
+          : decision === "approved"
+            ? "Setujui pengajuan"
+            : "Tolak pengajuan"
+      }
       description={
-        decision === "approved"
-          ? "Tanggal yang disetujui akan dicatat sebagai izin atau sakit. Kehadiran hadir dapat ditimpa bila pengajuan dibuat pada jam sekolah pada tanggal yang sama."
-          : "Pengajuan ditolak tanpa mengubah catatan kehadiran."
+        decision === "verified"
+          ? "Pengajuan akan diteruskan ke TU/Admin untuk keputusan akhir. Verifikasi tidak mengubah catatan kehadiran."
+          : decision === "approved"
+            ? "Tanggal yang disetujui akan dicatat sebagai izin atau sakit. Kehadiran hadir dapat ditimpa bila pengajuan dibuat pada jam sekolah pada tanggal yang sama."
+            : "Pengajuan ditolak tanpa mengubah catatan kehadiran."
       }
     >
       {request ? (
@@ -152,12 +168,20 @@ export function ReviewDialog({ open, request, decision, onClose, onSaved }: Prop
           ) : null}
 
           <div className="form-field">
-            <label className="field-label" htmlFor="review-notes">Catatan review (opsional)</label>
+            <label className="field-label" htmlFor="review-notes">
+              {decision === "verified" ? "Catatan verifikasi (opsional)" : "Catatan review (opsional)"}
+            </label>
             <textarea
               id="review-notes"
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
-              placeholder={decision === "approved" ? "Contoh: disetujui, surat sudah dicek" : "Contoh: surat keterangan tidak lengkap"}
+              placeholder={
+                decision === "verified"
+                  ? "Contoh: surat dicek, siswa memang izin"
+                  : decision === "approved"
+                    ? "Contoh: disetujui, surat sudah dicek"
+                    : "Contoh: surat keterangan tidak lengkap"
+              }
             />
           </div>
 
@@ -169,14 +193,16 @@ export function ReviewDialog({ open, request, decision, onClose, onSaved }: Prop
             </button>
             <button
               type="button"
-              className={decision === "approved" ? "button-primary" : "button-danger"}
+              className={decision === "rejected" ? "button-danger" : "button-primary"}
               disabled={mutation.isPending}
               onClick={() => {
                 setServerError(null);
                 mutation.mutate();
               }}
             >
-              {decision === "approved" ? (
+              {decision === "verified" ? (
+                <><CheckCircle2 size={16} aria-hidden="true" /> {mutation.isPending ? "Menyimpan..." : "Verifikasi"}</>
+              ) : decision === "approved" ? (
                 <><CheckCircle2 size={16} aria-hidden="true" /> {mutation.isPending ? "Menyimpan..." : "Setujui"}</>
               ) : (
                 <><XCircle size={16} aria-hidden="true" /> {mutation.isPending ? "Menyimpan..." : "Tolak"}</>

@@ -891,6 +891,14 @@ export type Database = {
         }
         Returns: Json
       }
+      rpc_verify_attendance_request: {
+        Args: {
+          p_idempotency_key?: string
+          p_notes?: string
+          p_request_id: string
+        }
+        Returns: Json
+      }
       rpc_qr_summary: {
         Args: {
           p_class_id?: string
