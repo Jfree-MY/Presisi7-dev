@@ -1412,3 +1412,26 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .confirm-warning { display: flex; gap: 10px; border: 1px solid var(--warning-border); background: var(--warning-bg); color: #92400E; border-radius: var(--radius-md); padding: 11px 13px; font-size: 12px; line-height: 1.6; }
 .confirm-warning svg { flex: none; margin-top: 1px; }
 .confirm-body .modal-actions { margin-top: 0; }
+
+/* Academic year wizard */
+.year-wizard { gap: 14px; }
+.wizard-modes { border: 0; margin: 0; padding: 0; min-width: 0; }
+.wizard-mode-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.wizard-mode { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px 12px; cursor: pointer; background: #fff; }
+.wizard-mode input { margin-top: 2px; accent-color: var(--primary); }
+.wizard-mode svg { color: var(--primary-ink); flex: none; margin-top: 1px; }
+.wizard-mode strong { display: block; font-size: 12.5px; }
+.wizard-mode small { display: block; color: var(--muted); font-size: 11px; line-height: 1.5; margin-top: 2px; }
+.wizard-mode.selected { border-color: var(--primary); background: var(--primary-soft); }
+.wizard-mode:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.wizard-preview { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px; background: var(--surface-muted); display: flex; flex-direction: column; gap: 10px; }
+.wizard-preview h3 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 13px; }
+.wizard-table-wrap { overflow-x: auto; }
+.wizard-table { width: 100%; border-collapse: collapse; font-size: 11.5px; background: #fff; border-radius: 8px; overflow: hidden; }
+.wizard-table th, .wizard-table td { text-align: left; padding: 7px 9px; border-bottom: 1px solid #EEF2F7; }
+.wizard-table th { background: #F8FAFC; color: #475569; font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; }
+.wizard-table tr:last-child td { border-bottom: 0; }
+.year-wizard .alert-warning { margin: 0; }
+@media (max-width: 560px) {
+  .wizard-table { min-width: 480px; }
+}

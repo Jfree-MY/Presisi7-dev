@@ -813,6 +813,27 @@ export type Database = {
         Returns: boolean
       }
       is_own_student: { Args: { p_student_id: string }; Returns: boolean }
+      rpc_academic_year_transition_preview: {
+        Args: {
+          p_mode?: string
+          p_source_year_id: string
+        }
+        Returns: Json
+      }
+      rpc_prepare_academic_year: {
+        Args: {
+          p_activate?: boolean
+          p_class_map?: Json
+          p_end_date: string
+          p_idempotency_key?: string
+          p_mode?: string
+          p_name: string
+          p_source_year_id?: string
+          p_start_date: string
+          p_target_year_id?: string
+        }
+        Returns: Json
+      }
       rpc_activate_academic_year: {
         Args: { p_academic_year_id: string; p_idempotency_key?: string }
         Returns: Json

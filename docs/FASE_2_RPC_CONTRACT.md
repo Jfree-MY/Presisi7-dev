@@ -54,6 +54,8 @@ tidak membocorkan token, secret, atau keberadaan siswa di luar wewenang pemanggi
 | `rpc_list_staff(p_roles app_role[])` | admin, TU | Picker staf aktif tanpa membuka kolom role di tabel. |
 | `rpc_deactivate_wali_kelas(p_profile_id uuid, p_reason text, p_idempotency_key uuid)` | admin | Soft delete wali, melepas kelas, menyimpan audit. |
 | `rpc_delete_class(p_class_id uuid, p_reason text, p_idempotency_key uuid)` | admin, TU | Hapus kelas beserta riwayat kehadiran, jadwal, kalender khusus, dan pendaftaran siswa di kelas itu. Data siswa tetap disimpan. Gunakan `rpc_class_delete_impact` untuk pratinjau dampak. |
+| `rpc_academic_year_transition_preview(p_source_year_id uuid, p_mode text)` | admin | Pratinjau kelas sumber dan saran kelas tujuan untuk mode `continue`/`promote`. |
+| `rpc_prepare_academic_year(p_name, p_start_date, p_end_date, p_source_year_id, p_mode, p_activate, p_class_map, p_target_year_id, p_idempotency_key)` | admin | Membuat atau memakai tahun tujuan, menyalin atau menaikkan kelas, memindahkan siswa, menutup enrollment lama, dan audit dalam satu transaksi. |
 | `rpc_delete_students(p_student_ids uuid[], p_reason text, p_idempotency_key uuid)` | admin, TU | Hapus siswa massal, melewati siswa yang punya riwayat/QR. |
 | `rpc_import_students(p_rows jsonb, p_class_id uuid, p_academic_year_id uuid, p_idempotency_key uuid)` | admin, TU | Impor 1-500 baris siswa dengan laporan sukses/gagal per baris. |
 | `rpc_save_schedule(p_class_id uuid, p_day_of_week integer, jam masuk, jam tepat waktu, toleransi, jam akhir masuk, jam mulai pulang, jam akhir pulang, p_is_active boolean, p_idempotency_key uuid)` | admin, TU | Simpan atau nonaktifkan jadwal kelas per hari. |

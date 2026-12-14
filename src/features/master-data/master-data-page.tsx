@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   CalendarDays,
+  CalendarPlus,
   GraduationCap,
   LockKeyhole,
   Pencil,
@@ -18,6 +19,7 @@ import { getSupabase } from "../../lib/supabase";
 import { unwrapRpc } from "../../lib/rpc";
 import { useMasterData, type ClassRow } from "./queries";
 import { AcademicYearDialog } from "./academic-year-dialog";
+import { AcademicYearWizard } from "./academic-year-wizard";
 import { ClassDialog } from "./class-dialog";
 import { ClassGroupImportDialog } from "./class-group-import-dialog";
 import { ClassMembersDialog } from "./class-members-dialog";
@@ -40,6 +42,7 @@ type MasterDataView = "years" | "classes";
 export function MasterDataPage({ view }: { view: MasterDataView }) {
   const isYears = view === "years";
   const [yearDialogOpen, setYearDialogOpen] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
   const [classDialogOpen, setClassDialogOpen] = useState(false);
   const [groupImportOpen, setGroupImportOpen] = useState(false);
   const [groupImportClassId, setGroupImportClassId] = useState<string | null>(null);
@@ -189,9 +192,16 @@ export function MasterDataPage({ view }: { view: MasterDataView }) {
           </p>
         </div>
         {isYears ? (
-          <button type="button" className="button-outline" onClick={() => setYearDialogOpen(true)}>
-            <Plus size={16} aria-hidden="true" /> Tambah tahun ajaran
-          </button>
+          <div className="panel-actions">
+            {data.role === "admin" ? (
+              <button type="button" className="button-quiet" onClick={() => setWizardOpen(true)}>
+                <CalendarPlus size={16} aria-hidden="true" /> Siapkan tahun baru
+              </button>
+            ) : null}
+            <button type="button" className="button-outline" onClick={() => setYearDialogOpen(true)}>
+              <Plus size={16} aria-hidden="true" /> Tambah tahun ajaran
+            </button>
+          </div>
         ) : null}
       </header>
 
@@ -369,6 +379,14 @@ export function MasterDataPage({ view }: { view: MasterDataView }) {
         </>
       )}
 
+      <AcademicYearWizard
+        open={wizardOpen}
+        onClose={() => setWizardOpen(false)}
+        onSaved={(message) => {
+          setNotice(message);
+          setActionError(null);
+        }}
+      />
       <AcademicYearDialog
         open={yearDialogOpen}
         onClose={() => setYearDialogOpen(false)}
