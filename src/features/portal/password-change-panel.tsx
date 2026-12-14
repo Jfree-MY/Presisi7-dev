@@ -118,8 +118,7 @@ export function PasswordChangePanel({
         ) : null}
 
         <p className="field-hint form-field-full">
-          Kata sandi {MIN_PASSWORD_LENGTH}-{MAX_PASSWORD_LENGTH} karakter. Hindari nama sendiri, NIS,
-          dan kata sandi yang pernah bocor.
+          Kata sandi {MIN_PASSWORD_LENGTH}-{MAX_PASSWORD_LENGTH} karakter.
         </p>
 
         <div className="modal-actions form-field-full">

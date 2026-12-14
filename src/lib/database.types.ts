@@ -664,8 +664,10 @@ export type Database = {
           logo_url: string | null
           policy_version: number
           require_checkout_scan: boolean
+          school_address: string | null
           school_level: string
           school_name: string
+          theme_color: string
           updated_at: string
         }
         ComputedFields: never
@@ -677,8 +679,10 @@ export type Database = {
           logo_url?: string | null
           policy_version?: number
           require_checkout_scan?: boolean
+          school_address?: string | null
           school_level?: string
           school_name?: string
+          theme_color?: string
           updated_at?: string
         }
         Update: {
@@ -689,8 +693,10 @@ export type Database = {
           logo_url?: string | null
           policy_version?: number
           require_checkout_scan?: boolean
+          school_address?: string | null
           school_level?: string
           school_name?: string
+          theme_color?: string
           updated_at?: string
         }
         Relationships: []
@@ -847,11 +853,48 @@ export type Database = {
         Returns: Json
       }
       rpc_bootstrap_admin: { Args: { p_full_name: string }; Returns: Json }
+      rpc_backup_summary: { Args: Record<string, never>; Returns: Json }
+      rpc_create_backup: { Args: Record<string, never>; Returns: Json }
+      rpc_restore_backup: {
+        Args: {
+          p_idempotency_key?: string
+          p_payload: Json
+          p_reason: string
+        }
+        Returns: Json
+      }
+      rpc_reset_app_data: {
+        Args: {
+          p_confirmation: string
+          p_idempotency_key?: string
+          p_reason: string
+        }
+        Returns: Json
+      }
+      rpc_class_delete_impact: {
+        Args: { p_class_id: string }
+        Returns: Json
+      }
       rpc_bulk_issue_qr_tokens: {
         Args: {
           p_idempotency_key?: string
           p_mode?: string
           p_student_ids?: string[]
+        }
+        Returns: Json
+      }
+      rpc_bulk_revoke_qr_tokens: {
+        Args: {
+          p_idempotency_key?: string
+          p_reason: string
+          p_token_ids: string[]
+        }
+        Returns: Json
+      }
+      rpc_qr_summary: {
+        Args: {
+          p_class_id?: string
+          p_search?: string
         }
         Returns: Json
       }
@@ -1172,6 +1215,21 @@ export type Database = {
           p_homeroom_teacher_id?: string
           p_idempotency_key?: string
           p_name: string
+        }
+        Returns: Json
+      }
+      rpc_save_school_settings: {
+        Args: {
+          p_allow_student_leave_request: boolean
+          p_attendance_formula: string
+          p_default_alpa_cutoff_time: string
+          p_idempotency_key?: string
+          p_logo_url: string
+          p_require_checkout_scan: boolean
+          p_school_address: string
+          p_school_level: string
+          p_school_name: string
+          p_theme_color: string
         }
         Returns: Json
       }

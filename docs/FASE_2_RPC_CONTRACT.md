@@ -25,11 +25,13 @@ tidak membocorkan token, secret, atau keberadaan siswa di luar wewenang pemanggi
 | RPC | Pemanggil | Fungsi |
 |---|---|---|
 | `rpc_bootstrap_admin(p_full_name text)` | `authenticated` saat belum ada profil | Membuat admin pertama. Ditolak jika `profiles` sudah berisi data. |
-| `rpc_scan_qr_attendance(p_raw_token text, p_device_id uuid, p_device_secret text, p_mode text, p_idempotency_key uuid)` | admin, TU, piket | Check-in/check-out QR dalam satu transaksi. Mode `auto`, `check_in`, `check_out`. |
+| `rpc_scan_qr_attendance(p_raw_token text, p_device_id uuid, p_device_secret text, p_mode text, p_idempotency_key uuid)` | admin, TU, piket | Check-in/check-out QR dalam satu transaksi. Menerima UUID token (kartu baru/cetak ulang) atau 64 hex (kartu lama). Mode `auto`, `check_in`, `check_out`. |
 | `rpc_manual_or_correct_attendance(p_student_id uuid, p_attendance_date date, p_status text, p_reason text, p_check_in_at timestamptz, p_check_out_at timestamptz, p_idempotency_key uuid)` | admin, TU, piket terbatas | Input manual dan koreksi dengan audit. Piket hanya hari ini dan hanya hadir/terlambat → bolos. |
 | `rpc_submit_attendance_request(p_student_id uuid, p_request_type text, p_start_date date, p_end_date date, p_reason text, p_attachment_path text, p_idempotency_key uuid)` | siswa (diri sendiri), wali kelas (kelas binaan), admin, TU | Membuat pengajuan izin/sakit. Rentang pending/approved tidak boleh tumpang tindih. |
 | `rpc_review_attendance_request(p_request_id uuid, p_decision text, p_review_notes text, p_idempotency_key uuid)` | admin, TU | Approve/reject. Approve hanya mengisi hari belajar efektif dan melewati status yang sudah tercatat. |
-| `rpc_issue_qr_token(p_student_id uuid, p_idempotency_key uuid)` | admin, TU | Menerbitkan token 32 byte CSPRNG; hanya hash yang disimpan; raw token hanya sekali. |
+| `rpc_issue_qr_token(p_student_id uuid, p_idempotency_key uuid)` | admin, TU | Menerbitkan token 32 byte CSPRNG; hanya hash yang disimpan. Kartu dicetak memakai ID token agar dapat dicetak ulang. |
+| `rpc_bulk_revoke_qr_tokens(p_token_ids uuid[], p_reason text, p_idempotency_key uuid)` | admin, TU | Cabut maksimal 500 kartu dalam satu transaksi, audit per token. |
+| `rpc_qr_summary(p_class_id uuid, p_search text)` | admin, TU | Hitung total, kartu aktif, dan siswa tanpa kartu sesuai filter. |
 | `rpc_bulk_issue_qr_tokens(p_student_ids uuid[], p_mode text, p_idempotency_key uuid)` | admin, TU | Batch `missing_only`/`reissue_all`, maksimal 1000 siswa. |
 | `rpc_revoke_qr_token(p_token_id uuid, p_reason text, p_idempotency_key uuid)` | admin, TU | Mencabut token dengan alasan wajib. |
 | `rpc_create_device_pairing(p_name text, p_location text, p_ttl_minutes integer, p_idempotency_key uuid)` | admin | Membuat kode pairing sekali pakai (5–60 menit). |
@@ -50,7 +52,7 @@ tidak membocorkan token, secret, atau keberadaan siswa di luar wewenang pemanggi
 | `rpc_set_student_active(p_student_id uuid, p_is_active boolean, p_reason text, p_idempotency_key uuid)` | admin, TU | Aktivasi/nonaktivasi siswa; nonaktif menutup enrollment aktif. |
 | `rpc_list_staff(p_roles app_role[])` | admin, TU | Picker staf aktif tanpa membuka kolom role di tabel. |
 | `rpc_deactivate_wali_kelas(p_profile_id uuid, p_reason text, p_idempotency_key uuid)` | admin | Soft delete wali, melepas kelas, menyimpan audit. |
-| `rpc_delete_class(p_class_id uuid, p_reason text, p_idempotency_key uuid)` | admin, TU | Hapus kelas hanya bila tidak ada siswa, jadwal, atau riwayat. |
+| `rpc_delete_class(p_class_id uuid, p_reason text, p_idempotency_key uuid)` | admin, TU | Hapus kelas beserta riwayat kehadiran, jadwal, kalender khusus, dan pendaftaran siswa di kelas itu. Data siswa tetap disimpan. Gunakan `rpc_class_delete_impact` untuk pratinjau dampak. |
 | `rpc_delete_students(p_student_ids uuid[], p_reason text, p_idempotency_key uuid)` | admin, TU | Hapus siswa massal, melewati siswa yang punya riwayat/QR. |
 | `rpc_import_students(p_rows jsonb, p_class_id uuid, p_academic_year_id uuid, p_idempotency_key uuid)` | admin, TU | Impor 1-500 baris siswa dengan laporan sukses/gagal per baris. |
 | `rpc_save_schedule(p_class_id uuid, p_day_of_week integer, jam masuk, jam tepat waktu, toleransi, jam akhir masuk, jam mulai pulang, jam akhir pulang, p_is_active boolean, p_idempotency_key uuid)` | admin, TU | Simpan atau nonaktifkan jadwal kelas per hari. |

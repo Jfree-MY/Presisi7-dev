@@ -1,53 +1,45 @@
-# Presisi7: Kebijakan dan Pemeriksaan Password
+# Presisi7: Kebijakan Password
 
-Status per 11 Desember 2026. Pengganti **Leaked Password Protection** native Supabase yang hanya tersedia di paket Pro. Kewajiban mengganti password sementara diatur terpisah di `docs/FASE_16_FORCE_PASSWORD.md`.
+Status per 14 Desember 2026. Kewajiban mengganti password sementara diatur terpisah di `docs/FASE_16_FORCE_PASSWORD.md`.
 
 ## Aturan password
 
-Berlaku untuk pembuatan akun siswa, impor akun, ubah password sendiri, dan ubah password oleh admin:
+Aplikasi hanya memberlakukan batas panjang:
 
-1. Panjang **8–72 karakter**.
-2. Tidak boleh sama dengan kata sandi umum (`password123`, `qwerty`, `12345678`, nama sekolah, dsb).
-3. Tidak boleh memuat **NIS** (bila NIS minimal 4 karakter).
-4. Tidak boleh memuat **nama** siswa/staf (token nama minimal 4 karakter).
-5. Tidak boleh memuat bagian email login (kecuali alias internal siswa `s-...`).
-6. Tidak boleh pernah muncul dalam **kebocoran data** menurut HaveIBeenPwned.
+1. Minimal **8 karakter**.
+2. Maksimal **72 karakter**.
 
-Password akun yang dibuat otomatis oleh server (`admin-create-user`, reset password) berasal dari generator acak sehingga tidak perlu diperiksa.
+Atas permintaan pemilik aplikasi (14 Desember 2026), aturan berikut dihapus seluruhnya:
 
-## Pemeriksaan kebocoran (HaveIBeenPwned)
+- Larangan kata sandi umum (`password123`, `qwerty`, nama sekolah, dsb).
+- Larangan memuat **NIS**.
+- Larangan memuat **nama** pengguna.
+- Larangan memuat bagian **email login**.
+- Pemeriksaan kebocoran data HaveIBeenPwned.
 
-- Hash password memakai **SHA-1** di perangkat atau Edge Function.
-- Hanya **5 karakter pertama** hash yang dikirim ke `https://api.pwnedpasswords.com/range/<prefix>` dengan header `Add-Padding: true`.
-- Password penuh tidak pernah dikirim ke layanan pihak ketiga.
-- Bila HIBP tidak dapat dihubungi dalam 5 detik, password **tetap diizinkan** (fail-open) agar login dan pembuatan akun tidak terhenti saat jaringan bermasalah.
+Kata sandi seperti `@dmin123` diterima oleh aplikasi selama panjangnya 8-72 karakter. Tidak ada lagi permintaan jaringan ke `api.pwnedpasswords.com`.
 
 ## Titik penerapan
 
 | Titik | Pemeriksaan |
 | --- | --- |
-| `PasswordChangePanel` (akun saya / portal) | Kebijakan + HIBP sebelum `auth.updateUser` |
-| Dialog tambah akun siswa | Kebijakan + HIBP sebelum Edge Function |
-| Dialog edit akun siswa | Kebijakan + HIBP sebelum Edge Function |
-| Impor akun siswa | Kebijakan per baris + HIBP massal (dedupe, konkurensi 4) |
-| Edge Function `admin-create-student-accounts` | Kebijakan + HIBP, tidak bisa dilewati klien |
-| Edge Function `admin-update-account` | Kebijakan + HIBP untuk password siswa baru |
+| `PasswordChangePanel` (akun saya / portal) | Panjang 8-72 sebelum `auth.updateUser` |
+| Dialog tambah akun siswa | Panjang 8-72 |
+| Dialog edit akun siswa | Panjang 8-72 |
+| Impor akun siswa | Panjang 8-72 per baris |
+| Edge Function `admin-create-student-accounts` | Panjang 8-72 per baris |
+| Edge Function `admin-update-account` | Panjang 8-72 untuk password baru |
 
-## Fail-open dan pesan
+## Kebijakan Supabase Auth
 
-- HIBP yang gagal tidak memblokir pengguna; hasil evaluasi menandai `breachCheckUnavailable`.
-- Pesan penolakan memakai bahasa Indonesia dan menyebut alasan tanpa membocorkan hash:
-  - "Kata sandi terlalu umum. Pilih kombinasi lain."
-  - "Kata sandi tidak boleh memakai atau memuat NIS."
-  - "Kata sandi ini pernah muncul dalam kebocoran data. Gunakan kata sandi lain."
+Server Supabase Auth tetap dapat menolak kata sandi di luar kendali aplikasi. Agar `@dmin123` dan kata sandi umum dapat dipakai, atur di Supabase Dashboard > Authentication > Sign In / Providers > Email:
 
-## Lapisan server
-
-- **Minimum password length = 8** di dashboard Supabase Auth (manual karena bukan objek database). Terverifikasi 13 Desember 2026: permintaan signup dengan password 7 karakter ditolak `422 weak_password` beralasan `length`.
-- Bila sekolah naik ke paket Pro, aktifkan **Leaked Password Protection** native sebagai lapisan tambahan.
+- **Prevent use of leaked passwords**: nonaktif.
+- **Password requirements**: pilih hanya huruf kecil, angka, dan simbol (atau tanpa syarat tambahan selain panjang).
+- **Minimum password length**: 8.
+- Jangan mengaktifkan syarat huruf besar bila kata sandi seperti `@dmin123` harus diterima.
 
 ## Verifikasi
 
-- Unit test `src/lib/password-policy.test.ts`: aturan panjang, blocklist, larangan NIS/nama/email, hash SHA-1, parsing respons HIBP, fail-open.
+- Unit test `src/lib/password-policy.test.ts`: hanya batas panjang yang diuji; `@dmin123`, kata sandi umum, dan kata sandi yang memuat NIS/nama/email diterima.
 - `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` harus lulus.
-- Uji manual: `password123` ditolak; password kuat dan acak diterima.

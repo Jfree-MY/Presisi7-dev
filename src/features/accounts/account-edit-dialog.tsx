@@ -185,7 +185,7 @@ export function AccountEditDialog({ open, account, onClose, onSaved }: Props) {
               />
             </div>
             <p className="field-hint form-field-full">
-              Kata sandi 8-72 karakter dan tidak boleh pernah muncul dalam kebocoran data. Biarkan kosong bila tidak ingin mengubah kata sandi siswa.
+              Kata sandi 8-72 karakter. Biarkan kosong bila tidak ingin mengubah kata sandi siswa.
             </p>
           </>
         )}

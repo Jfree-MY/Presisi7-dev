@@ -67,12 +67,10 @@ Advisor menandai **Leaked password protection** nonaktif. Fitur native Supabase 
 
 Tindakan: diganti dengan pemeriksaan di aplikasi (detail di `docs/FASE_15_PASSWORD_POLICY.md`):
 
-- Kebijakan minimum 8 karakter, blocklist kata sandi umum, larangan memakai NIS/nama/email.
-- Pemeriksaan **HaveIBeenPwned k-anonymity** di UI dan Edge Function. Hanya 5 karakter pertama hash SHA-1 yang dikirim; kata sandi penuh tidak pernah keluar dari perangkat.
-- Bila layanan HIBP tidak dapat dihubungi, password tetap diizinkan (fail-open) agar operasional tidak terhenti.
+- Kebijakan aplikasi hanya membatasi panjang 8-72 karakter. Larangan kata sandi umum, NIS, nama, email, dan pemeriksaan HaveIBeenPwned dihapus pada 14 Desember 2026.
 - Minimum password length di dashboard Supabase tetap disarankan disetel 8 sebagai lapisan server.
 
-Leaked Password Protection native cukup diaktifkan bila sekolah naik ke paket Pro.
+Leaked Password Protection native jangan diaktifkan selama kebijakan aplikasi ini dipakai.
 
 ### 9. Dependensi
 
@@ -96,8 +94,8 @@ Tindakan: jalankan `npm audit --omit=dev` pada setiap perubahan dependensi dan p
 - `Content-Security-Policy`:
   - `default-src 'self'`, `script-src 'self'`, `object-src 'none'`
   - `style-src 'self' 'unsafe-inline'` (diperlukan untuk style inline komponen)
-  - `img-src 'self' data: blob:`, `font-src 'self' data:`
-  - `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.pwnedpasswords.com`
+  - `img-src 'self' data: blob: https://*.supabase.co`, `font-src 'self' data:`
+  - `connect-src 'self' https://*.supabase.co wss://*.supabase.co`
   - `worker-src 'self' blob:`, `media-src 'self' blob:`
   - `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`
 - Cache immutable untuk `/assets/*`.

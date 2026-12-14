@@ -8,6 +8,8 @@ import {
 import { downloadXls } from "./export";
 import { exportMonthlyPdf } from "./pdf";
 import type { XlsColumnTint } from "./export";
+import { useSchoolBranding } from "../../app/branding-provider";
+import { loadPngImage } from "../../lib/image";
 import {
   STATUS_ORDER,
   dayDate,
@@ -25,14 +27,13 @@ type Props = {
   formula: string;
 };
 
-const SCHOOL_NAME = "SMK Negeri 7 Pandeglang";
-
 function daysInMonth(monthValue: string): number {
   const [year, month] = monthValue.split("-").map(Number);
   return new Date(Date.UTC(year ?? 2000, month ?? 1, 0)).getUTCDate();
 }
 
 export function MonthlyReport({ classes, formula }: Props) {
+  const { branding } = useSchoolBranding();
   const [month, setMonth] = useState(jakartaMonth);
   const [classId, setClassId] = useState("");
   const [search, setSearch] = useState("");
@@ -150,11 +151,14 @@ export function MonthlyReport({ classes, formula }: Props) {
         "Total",
         "% Hadir",
       ];
+      const logo = branding.logo_url ? await loadPngImage(branding.logo_url) : null;
       await downloadXls({
         fileName: `presensi-bulanan-${month}.xlsx`,
         sheetName: "Bulanan",
         title: "LAPORAN PRESENSI BULANAN",
-        schoolName: SCHOOL_NAME,
+        schoolName: branding.school_name,
+        themeColor: branding.theme_color,
+        schoolLogo: logo,
         meta: [
           `Kelas: ${className}`,
           `Bulan: ${formatMonth(month)}`,
@@ -218,11 +222,14 @@ export function MonthlyReport({ classes, formula }: Props) {
         return;
       }
       const className = classes.find((item) => item.id === classId)?.name ?? "Semua kelas";
+      const logo = branding.logo_url ? await loadPngImage(branding.logo_url) : null;
       await exportMonthlyPdf({
         month,
         formattedMonth: formatMonth(month),
         className,
-        schoolName: SCHOOL_NAME,
+        schoolName: branding.school_name,
+        themeColor: branding.theme_color,
+        schoolLogo: logo?.dataUrl ?? null,
         days: data.days,
         dayTypes: data.day_types,
         rows: data.rows,

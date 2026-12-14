@@ -117,7 +117,7 @@ Catatan LAN: kamera scanner butuh HTTPS atau `localhost`. Membuka lewat `http://
 - **TV/kiosk**: saat kamera aktif, aplikasi meminta **wake lock** agar layar tidak tidur (bila browser mendukung). Mode scan terakhir juga diingat.
 - **Performa**: setelah QR terbaca, kamera dipause lalu di-resume, bukan dihentikan/dinyalakan ulang, sehingga scan berulang lebih cepat.
 - **Scanner USB HID**: set scanner ke mode keyboard/HID dengan suffix **Enter** (Tab juga didukung), layout US, tanpa prefix. Input token otomatis fokus; hasil scan langsung diproses. Gunakan tombol **Fokuskan scanner** bila fokus berpindah.
-- Scanner harus memindai **kartu QR Presisi7** (token 64-hex). Barcode NIS 1D belum didukung.
+- Scanner harus memindai **kartu QR Presisi7**. Kartu baru memakai ID token dan kartu lama 64-hex tetap didukung. Barcode NIS 1D belum didukung.
 - Detail troubleshooting: `docs/FASE_19_SCANNER_DEVICES.md`.
 
 ## 5. Akun dan role
@@ -128,7 +128,7 @@ Catatan LAN: kamera scanner butuh HTTPS atau `localhost`. Membuka lewat `http://
 - Akun guru yang sudah dibuat dipilih sebagai wali kelas saat menambah kelas di halaman Kelas.
 - Password sementara harus diganti setelah login pertama. Akun master memakai menu **Akun saya**; siswa memakai panel **Keamanan akun** di portal. Aplikasi **memaksa** penggantian lewat halaman `/ganti-password` sebelum menu lain dapat dipakai (detail di `docs/FASE_16_FORCE_PASSWORD.md`).
 - Admin dapat mengganti kata sandi akun siswa secara langsung dari dialog edit di halaman Akun. Reset password acak tetap tersedia untuk Guru/Wali Kelas dan Staff TU.
-- Password minimal 8 karakter, tidak boleh memuat NIS/nama, dan diperiksa terhadap HaveIBeenPwned. Leaked Password Protection native hanya tersedia di paket Pro; detail di `docs/FASE_15_PASSWORD_POLICY.md`.
+- Password minimal 8 karakter dan maksimal 72 karakter. Tidak ada aturan lain di aplikasi (kata sandi umum, NIS, nama, dan email diperbolehkan). Detail di `docs/FASE_15_PASSWORD_POLICY.md`.
 - Jangan pernah memberi role `service_role` ke pengguna aplikasi.
 
 ## 6. Kalender dan jadwal

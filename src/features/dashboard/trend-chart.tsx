@@ -65,18 +65,18 @@ export function TrendChart({ points, label }: Props) {
         >
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#2541E5" stopOpacity={0.22} />
-              <stop offset="100%" stopColor="#2541E5" stopOpacity={0.02} />
+              <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.22} />
+              <stop offset="100%" stopColor="var(--primary)" stopOpacity={0.02} />
             </linearGradient>
           </defs>
-          <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />
+          <CartesianGrid stroke="var(--border)" strokeDasharray="3 4" vertical={false} />
           <XAxis
             dataKey="label"
             axisLine={false}
             tickLine={false}
             minTickGap={24}
             interval="preserveStartEnd"
-            tick={{ fill: "#64748B", fontSize: 11 }}
+            tick={{ fill: "var(--muted)", fontSize: 11 }}
           />
           <YAxis
             domain={[0, 100]}
@@ -85,22 +85,22 @@ export function TrendChart({ points, label }: Props) {
             axisLine={false}
             tickLine={false}
             width={42}
-            tick={{ fill: "#64748B", fontSize: 11 }}
+            tick={{ fill: "var(--muted)", fontSize: 11 }}
           />
           <Tooltip
             content={TrendTooltip}
-            cursor={{ stroke: "#CBD5E1", strokeDasharray: "3 3" }}
+            cursor={{ stroke: "var(--border-strong)", strokeDasharray: "3 3" }}
           />
           <Area
             type="monotone"
             dataKey="rate"
             name="Kehadiran"
-            stroke="#2541E5"
+            stroke="var(--primary)"
             strokeWidth={2.5}
             fill={`url(#${gradientId})`}
             connectNulls={false}
             isAnimationActive={false}
-            dot={{ r: 3, fill: "#2541E5", strokeWidth: 0 }}
+            dot={{ r: 3, fill: "var(--primary)", strokeWidth: 0 }}
             activeDot={{ r: 5, stroke: "#ffffff", strokeWidth: 2 }}
           />
         </AreaChart>

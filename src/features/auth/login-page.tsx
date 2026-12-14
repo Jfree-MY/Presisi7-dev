@@ -2,10 +2,13 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { BarChart3, GraduationCap, QrCode, ShieldCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { resolveAuthEmail } from "../../lib/auth-alias";
+import { useSchoolBranding } from "../../app/branding-provider";
+import { formatLevel } from "../../lib/branding";
+import { SchoolLogo } from "../../components/branding/school-logo";
 
 const loginSchema = z.object({
   identity: z.string().trim().min(1, "Masukkan identitas akun."),
@@ -15,6 +18,7 @@ type LoginValues = z.infer<typeof loginSchema>;
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const { branding } = useSchoolBranding();
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { register, handleSubmit, formState: { errors } } = useForm<LoginValues>({
@@ -49,23 +53,100 @@ export function LoginPage() {
 
   return (
     <main className="auth-page">
-      <section className="auth-card">
-        <div className="brand-lockup"><div className="brand-mark"><img src="/icon-presisi7.png" alt="Presisi7" /></div><div><strong>Presisi7</strong><span>Sistem Presensi Siswa</span></div></div>
-        <div className="auth-heading"><p className="eyebrow">SELAMAT DATANG</p><h1>Masuk ke akun Anda</h1><p className="muted">Gunakan email untuk akun master, atau NIS untuk akun siswa.</p></div>
-        <form onSubmit={(event) => void onSubmit(event)} className="form-stack">
-          <label className="field-label" htmlFor="identity">Email atau NIS</label>
-          <input id="identity" autoComplete="username" autoFocus placeholder="Email master atau NIS siswa" {...register("identity")} aria-invalid={Boolean(errors.identity)} />
-          {errors.identity && <span className="field-error">{errors.identity.message}</span>}
-          <label className="field-label" htmlFor="password">Kata sandi</label>
-          <input id="password" type="password" autoComplete="current-password" placeholder="Masukkan kata sandi" {...register("password")} aria-invalid={Boolean(errors.password)} />
-          {errors.password && <span className="field-error">{errors.password.message}</span>}
-          {serverError && <p className="alert-error" role="alert">{serverError}</p>}
-          <button className="button-primary" type="submit" disabled={isSubmitting}>{isSubmitting ? "Memverifikasi..." : "Masuk"} <ArrowRight size={17} /></button>
-        </form>
-        <div className="auth-security"><ShieldCheck size={17} /><span>Akses dilindungi autentikasi terenkripsi.</span></div>
-        <p className="auth-footnote">Mengalami kendala akses? Hubungi administrator sekolah.</p>
+      <aside className="auth-brand-panel">
+        <div className="auth-app-mark">
+          <img src="/icon-presisi7.png" alt="" width={34} height={34} />
+          <div>
+            <strong>Presisi7</strong>
+            <span>Sistem Presensi Siswa</span>
+          </div>
+        </div>
+
+        <div className="auth-brand-main">
+          <SchoolLogo branding={branding} size="xl" />
+          <p className="auth-brand-level">{formatLevel(branding.school_level)}</p>
+          <p className="auth-brand-name">{branding.school_name}</p>
+          {branding.school_address ? (
+            <p className="auth-brand-address">{branding.school_address}</p>
+          ) : null}
+
+          <ul className="auth-facts">
+            <li>
+              <QrCode size={18} aria-hidden="true" />
+              <span>Scan QR untuk mencatat kehadiran masuk dan pulang.</span>
+            </li>
+            <li>
+              <BarChart3 size={18} aria-hidden="true" />
+              <span>Rekap harian, bulanan, dan laporan siap diunduh.</span>
+            </li>
+            <li>
+              <GraduationCap size={18} aria-hidden="true" />
+              <span>Portal siswa untuk riwayat kehadiran dan pengajuan izin.</span>
+            </li>
+          </ul>
+        </div>
+
+        <p className="auth-brand-foot">Satu sistem untuk presensi dan data kehadiran sekolah.</p>
+      </aside>
+
+      <section className="auth-main">
+        <div className="auth-card">
+          <div className="auth-school-head">
+            <SchoolLogo branding={branding} size="lg" />
+            <div>
+              <h1>{branding.school_name}</h1>
+              <p>
+                {formatLevel(branding.school_level)}
+                {branding.school_address ? ` · ${branding.school_address}` : ""}
+              </p>
+            </div>
+          </div>
+
+          <div className="auth-heading">
+            <h2>Masuk ke akun</h2>
+            <p className="muted">Gunakan email untuk akun master, atau NIS untuk akun siswa.</p>
+          </div>
+
+          <form onSubmit={(event) => void onSubmit(event)} className="form-stack">
+            <label className="field-label" htmlFor="identity">Email atau NIS</label>
+            <input
+              id="identity"
+              autoComplete="username"
+              autoFocus
+              placeholder="Email master atau NIS siswa"
+              {...register("identity")}
+              aria-invalid={Boolean(errors.identity)}
+            />
+            {errors.identity && <span className="field-error">{errors.identity.message}</span>}
+            <label className="field-label" htmlFor="password">Kata sandi</label>
+            <input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Masukkan kata sandi"
+              {...register("password")}
+              aria-invalid={Boolean(errors.password)}
+            />
+            {errors.password && <span className="field-error">{errors.password.message}</span>}
+            {serverError && <p className="alert-error" role="alert">{serverError}</p>}
+            <button className="button-primary" type="submit" disabled={isSubmitting}>
+              {isSubmitting ? "Memverifikasi..." : "Masuk"}
+            </button>
+          </form>
+
+          <div className="auth-security">
+            <ShieldCheck size={17} aria-hidden="true" />
+            <span>Akses dibatasi sesuai peran akun.</span>
+          </div>
+
+          <p className="auth-footnote">Mengalami kendala akses? Hubungi administrator sekolah.</p>
+
+          <div className="auth-app-foot">
+            <img src="/icon-presisi7.png" alt="" width={20} height={20} />
+            <span>Didukung Presisi7</span>
+          </div>
+        </div>
       </section>
-      <div className="auth-side"><div className="side-orb orb-one" /><div className="side-orb orb-two" /><div className="side-content"><span className="side-kicker">PRESISI DALAM SETIAP KEHADIRAN</span><h2>Data kehadiran yang akurat. Operasional sekolah yang lebih terarah.</h2><p>Satu sistem terintegrasi untuk pencatatan, pemantauan, dan pelaporan kehadiran siswa.</p><div className="side-footer"><span className="side-dot" /> Sistem Informasi Kehadiran Siswa</div></div></div>
     </main>
   );
 }

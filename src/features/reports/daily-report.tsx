@@ -18,6 +18,8 @@ import { canManageAttendance } from "./manual-attendance";
 import { downloadXls } from "./export";
 import type { XlsColumnTint } from "./export";
 import { exportDailyPdf } from "./pdf";
+import { useSchoolBranding } from "../../app/branding-provider";
+import { loadPngImage } from "../../lib/image";
 import {
   STATUS_ORDER,
   formatLongDate,
@@ -31,9 +33,8 @@ type Props = {
   role: AppRole;
 };
 
-const SCHOOL_NAME = "SMK Negeri 7 Pandeglang";
-
 export function DailyReport({ classes, role }: Props) {
+  const { branding } = useSchoolBranding();
   const [date, setDate] = useState(jakartaToday);
   const [classId, setClassId] = useState("");
   const [search, setSearch] = useState("");
@@ -89,11 +90,14 @@ export function DailyReport({ classes, role }: Props) {
       const columnTints: Record<number, XlsColumnTint> = isNonSchoolDay
         ? { 4: { fill: "FEE2E2", color: "B91C1C", bold: true } }
         : {};
+      const logo = branding.logo_url ? await loadPngImage(branding.logo_url) : null;
       await downloadXls({
         fileName: `presensi-harian-${date}.xlsx`,
         sheetName: "Harian",
         title: "LAPORAN PRESENSI HARIAN",
-        schoolName: SCHOOL_NAME,
+        schoolName: branding.school_name,
+        themeColor: branding.theme_color,
+        schoolLogo: logo,
         meta: [
           `Kelas: ${className}`,
           `Tanggal: ${formatLongDate(date)}`,
@@ -144,11 +148,14 @@ export function DailyReport({ classes, role }: Props) {
         return;
       }
       const className = classes.find((item) => item.id === classId)?.name ?? "Semua kelas";
+      const logo = branding.logo_url ? await loadPngImage(branding.logo_url) : null;
       await exportDailyPdf({
         date,
         formattedDate: formatLongDate(date),
         className,
-        schoolName: SCHOOL_NAME,
+        schoolName: branding.school_name,
+        themeColor: branding.theme_color,
+        schoolLogo: logo?.dataUrl ?? null,
         isNonSchoolDay,
         rows: data.rows,
       });

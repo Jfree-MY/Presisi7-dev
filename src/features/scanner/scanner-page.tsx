@@ -336,7 +336,7 @@ export function ScannerPage() {
             setResult({
               kind: "error",
               code: "INVALID_QR_TOKEN",
-              message: "Token QR harus berupa 64 karakter hex.",
+              message: "Kode QR bukan kartu Presisi7 yang dikenali.",
             });
             return;
           }
@@ -495,7 +495,7 @@ export function ScannerPage() {
       setResult({
         kind: "error",
         code: "INVALID_QR_TOKEN",
-        message: "Token QR harus berupa 64 karakter hex.",
+        message: "Kode QR bukan kartu Presisi7 yang dikenali.",
       });
       return;
     }
@@ -965,7 +965,7 @@ export function ScannerPage() {
                 setManualError(null);
                 const token = normalizeScannedToken(manualToken);
                 if (!token) {
-                  setManualError("Token harus 64 karakter hex.");
+                  setManualError("Masukkan kode QR kartu siswa atau token 64 karakter.");
                   return;
                 }
                 processTokenRef.current(token, "manual");

@@ -7,6 +7,7 @@ import {
   CalendarDays,
   CalendarRange,
   ClipboardCheck,
+  DatabaseBackup,
   GraduationCap,
   History,
   KeyRound,
@@ -21,7 +22,10 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../../app/auth-provider";
+import { useSchoolBranding } from "../../app/branding-provider";
 import { getSupabase } from "../../lib/supabase";
+import { formatLevel } from "../../lib/branding";
+import { SchoolLogo } from "../branding/school-logo";
 import type { AppRole } from "../../features/master-data/queries";
 import { NotificationBell } from "../../features/notifications/notification-bell";
 import { PageFallback } from "./page-fallback";
@@ -42,29 +46,55 @@ type NavItem = {
   roles: AppRole[];
 };
 
+type NavGroup = {
+  label: string;
+  items: NavItem[];
+};
+
 const allStaff: AppRole[] = ["admin", "kepala_sekolah", "petugas_tu", "petugas_piket"];
 
-const navItems: NavItem[] = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: [...allStaff, "wali_kelas"] },
-  { to: "/portal", label: "Portal saya", icon: GraduationCap, roles: ["siswa"] },
-  { to: "/akun", label: "Akun", icon: KeyRound, roles: ["admin"] },
+const navGroups: NavGroup[] = [
   {
-    to: "/akun-saya",
-    label: "Akun saya",
-    icon: UserRound,
-    roles: ["admin", "kepala_sekolah", "petugas_tu", "petugas_piket", "wali_kelas"],
+    label: "Ringkasan",
+    items: [
+      { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: [...allStaff, "wali_kelas"] },
+      { to: "/portal", label: "Portal saya", icon: GraduationCap, roles: ["siswa"] },
+    ],
   },
-  { to: "/scan", label: "Scanner", icon: ScanLine, roles: ["admin", "petugas_tu", "petugas_piket"] },
-  { to: "/pengajuan", label: "Pengajuan", icon: ClipboardCheck, roles: ["admin", "petugas_tu", "wali_kelas", "siswa"] },
-  { to: "/tahun-ajaran", label: "Tahun ajaran", icon: CalendarRange, roles: ["admin", "petugas_tu"] },
-  { to: "/kelas", label: "Kelas", icon: GraduationCap, roles: ["admin", "petugas_tu"] },
-  { to: "/jadwal", label: "Jadwal", icon: CalendarClock, roles: ["admin", "petugas_tu"] },
-  { to: "/kalender", label: "Kalender", icon: CalendarDays, roles: ["admin", "petugas_tu"] },
-  { to: "/qr", label: "QR siswa", icon: QrCode, roles: ["admin", "petugas_tu"] },
-  { to: "/perangkat", label: "Perangkat", icon: MonitorSmartphone, roles: ["admin", "petugas_tu"] },
-  { to: "/pengaturan", label: "Pengaturan", icon: Settings, roles: ["admin"] },
-  { to: "/laporan", label: "Laporan", icon: BarChart3, roles: ["admin", "kepala_sekolah", "petugas_tu", "wali_kelas"] },
-  { to: "/audit", label: "Audit", icon: History, roles: ["admin", "petugas_tu"] },
+  {
+    label: "Presensi",
+    items: [
+      { to: "/scan", label: "Scanner", icon: ScanLine, roles: ["admin", "petugas_tu", "petugas_piket"] },
+      { to: "/pengajuan", label: "Pengajuan", icon: ClipboardCheck, roles: ["admin", "petugas_tu", "wali_kelas", "siswa"] },
+      { to: "/qr", label: "QR siswa", icon: QrCode, roles: ["admin", "petugas_tu"] },
+    ],
+  },
+  {
+    label: "Data sekolah",
+    items: [
+      { to: "/tahun-ajaran", label: "Tahun ajaran", icon: CalendarRange, roles: ["admin", "petugas_tu"] },
+      { to: "/kelas", label: "Kelas", icon: GraduationCap, roles: ["admin", "petugas_tu"] },
+      { to: "/jadwal", label: "Jadwal", icon: CalendarClock, roles: ["admin", "petugas_tu"] },
+      { to: "/kalender", label: "Kalender", icon: CalendarDays, roles: ["admin", "petugas_tu"] },
+    ],
+  },
+  {
+    label: "Laporan & sistem",
+    items: [
+      { to: "/laporan", label: "Laporan", icon: BarChart3, roles: ["admin", "kepala_sekolah", "petugas_tu", "wali_kelas"] },
+      { to: "/perangkat", label: "Perangkat", icon: MonitorSmartphone, roles: ["admin", "petugas_tu"] },
+      { to: "/audit", label: "Audit", icon: History, roles: ["admin", "petugas_tu"] },
+      { to: "/akun", label: "Akun", icon: KeyRound, roles: ["admin"] },
+      { to: "/backup", label: "Backup & reset", icon: DatabaseBackup, roles: ["admin"] },
+      { to: "/pengaturan", label: "Pengaturan", icon: Settings, roles: ["admin"] },
+      {
+        to: "/akun-saya",
+        label: "Akun saya",
+        icon: UserRound,
+        roles: ["admin", "kepala_sekolah", "petugas_tu", "petugas_piket", "wali_kelas"],
+      },
+    ],
+  },
 ];
 
 const breadcrumbLabels: Record<string, string> = {
@@ -82,6 +112,7 @@ const breadcrumbLabels: Record<string, string> = {
   "/qr": "QR siswa",
   "/perangkat": "Perangkat",
   "/pengaturan": "Pengaturan",
+  "/backup": "Backup & reset",
   "/laporan": "Laporan",
   "/audit": "Audit",
 };
@@ -95,8 +126,10 @@ type Me = {
 export function AppShell() {
   const { user, signOut } = useAuth();
   const location = useLocation();
+  const { branding } = useSchoolBranding();
   const [navOpen, setNavOpen] = useState(false);
   const navRef = useRef<HTMLElement | null>(null);
+  const closeRef = useRef<HTMLButtonElement | null>(null);
   const isProduction = import.meta.env.PROD;
 
   const { data: me } = useQuery({
@@ -132,7 +165,13 @@ export function AppShell() {
       if (event.key === "Escape") setNavOpen(false);
     };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeRef.current?.focus();
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
   }, [navOpen]);
 
   useEffect(() => {
@@ -160,16 +199,26 @@ export function AppShell() {
   const initial = displayName.trim().charAt(0).toUpperCase() || "P";
   const roleLabel = me?.role ? roleLabels[me.role] : "Memuat role";
   const currentLabel = breadcrumbLabels[location.pathname] ?? "Beranda";
-  const visibleNav = me?.role
-    ? navItems.filter((item) => item.roles.includes(me.role as AppRole))
-    : navItems.filter((item) => item.to === "/dashboard");
+  const visibleGroups = me?.role
+    ? navGroups
+        .map((group) => ({
+          ...group,
+          items: group.items.filter((item) => item.roles.includes(me.role as AppRole)),
+        }))
+        .filter((group) => group.items.length > 0)
+    : navGroups
+        .map((group) => ({
+          ...group,
+          items: group.items.filter((item) => item.to === "/dashboard"),
+        }))
+        .filter((group) => group.items.length > 0);
 
   if (me?.mustChangePassword && location.pathname !== "/ganti-password") {
     return <Navigate to="/ganti-password" replace />;
   }
 
   return (
-    <div className="app-shell">
+    <div className={navOpen ? "app-shell nav-open" : "app-shell"}>
       <a className="skip-link" href="#main-content">Lewati ke konten utama</a>
       {navOpen ? (
         <button
@@ -186,33 +235,57 @@ export function AppShell() {
         className={navOpen ? "nav-rail open" : "nav-rail"}
         aria-label="Navigasi utama"
       >
-        <div className="rail-top">
-          <div className="brand-mark nav-brand"><img src="/icon-presisi7.png" alt="Presisi7" /></div>
+        <div className="rail-brand">
+          <div className="rail-app-mark">
+            <img src="/icon-presisi7.png" alt="" width={30} height={30} />
+            <span>Presisi7</span>
+          </div>
           <button
+            ref={closeRef}
             type="button"
             className="rail-close"
             aria-label="Tutup menu"
             onClick={() => setNavOpen(false)}
           >
-            <X size={19} aria-hidden="true" />
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
-        <nav className="rail-nav">
-          {visibleNav.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end
-                className={({ isActive }) => (isActive ? "rail-link active" : "rail-link")}
-              >
-                <Icon size={20} aria-hidden="true" />
-                <span>{item.label}</span>
-              </NavLink>
-            );
-          })}
+
+        <div className="rail-school">
+          <SchoolLogo branding={branding} size="sm" />
+          <div className="rail-school-copy">
+            <strong>{branding.school_name}</strong>
+            <span>{formatLevel(branding.school_level)}</span>
+          </div>
+        </div>
+
+        <nav className="rail-nav" aria-label="Menu aplikasi">
+          {visibleGroups.map((group) => (
+            <div className="rail-group" key={group.label}>
+              <p className="rail-group-label">{group.label}</p>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end
+                    aria-label={item.label}
+                    data-label={item.label}
+                    className={({ isActive }) => (isActive ? "rail-link active" : "rail-link")}
+                  >
+                    <Icon size={20} aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </NavLink>
+                );
+              })}
+            </div>
+          ))}
         </nav>
+
+        <div className="rail-foot">
+          <span>Sistem Presensi Siswa</span>
+        </div>
       </aside>
 
       <div className="workspace">
@@ -226,11 +299,13 @@ export function AppShell() {
               aria-controls="primary-navigation"
               onClick={() => setNavOpen(true)}
             >
-              <Menu size={19} aria-hidden="true" />
+              <Menu size={20} aria-hidden="true" />
             </button>
-            <span className="breadcrumb">
-              Presisi7 <b>/</b> <strong>{currentLabel}</strong>
-            </span>
+            <nav className="breadcrumb" aria-label="Lokasi halaman">
+              <span>Presisi7</span>
+              <b aria-hidden="true">/</b>
+              <strong>{currentLabel}</strong>
+            </nav>
           </div>
           <div className="topbar-actions">
             <span className={`environment-pill${isProduction ? " environment-pill-live" : ""}`}>

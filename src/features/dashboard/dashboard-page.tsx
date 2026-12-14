@@ -13,6 +13,9 @@ import {
 import { getSupabase } from "../../lib/supabase";
 import { unwrapRpc } from "../../lib/rpc";
 import { useSchoolFormula } from "../../lib/school-settings";
+import { useSchoolBranding } from "../../app/branding-provider";
+import { formatLevel } from "../../lib/branding";
+import { SchoolLogo } from "../../components/branding/school-logo";
 import { useMasterData } from "../master-data/queries";
 import { SchedulerHealthPanel } from "./scheduler-health-panel";
 import {
@@ -54,6 +57,7 @@ function jakartaToday(): string {
 }
 
 export function DashboardPage() {
+  const { branding } = useSchoolBranding();
   const master = useMasterData({ search: "", classId: null, page: 1, pageSize: 30 });
   const today = jakartaToday();
   const role = master.role;
@@ -132,13 +136,30 @@ export function DashboardPage() {
 
   return (
     <section className="page-content dashboard-page">
-      <header className="page-heading">
-        <div>
-          <p className="eyebrow">DASHBOARD</p>
-          <h1>Kehadiran hari ini</h1>
-          <p className="muted">{dayFormatter.format(new Date())} WIB</p>
+      <header className="school-hero">
+        <div className="school-hero-identity">
+          <SchoolLogo branding={branding} size="lg" />
+          <div className="school-hero-copy">
+            <p className="school-hero-level">{formatLevel(branding.school_level)}</p>
+            <h1>{branding.school_name}</h1>
+            {branding.school_address ? (
+              <p className="school-hero-address">{branding.school_address}</p>
+            ) : null}
+          </div>
+        </div>
+        <div className="school-hero-side">
+          <span className="school-hero-app">
+            <img src="/icon-presisi7.png" alt="" width={18} height={18} />
+            Presisi7
+          </span>
+          <span className="school-hero-date">{dayFormatter.format(new Date())} WIB</span>
         </div>
       </header>
+
+      <div className="dashboard-heading">
+        <h2>Kehadiran hari ini</h2>
+        <p className="muted">Ringkasan catatan kehadiran dan kesiapan data sekolah.</p>
+      </div>
 
       {role === "petugas_piket" ? (
         <div className="panel empty-panel">
@@ -249,7 +270,7 @@ export function DashboardPage() {
             ) : (
               <dl className="status-summary">
                 {Object.entries(totals).map(([status, count]) => (
-                  <div key={status}>
+                  <div key={status} className={`status-card status-card-${status}`}>
                     <dt>{statusLabels[status] ?? status}</dt>
                     <dd>{count}</dd>
                   </div>

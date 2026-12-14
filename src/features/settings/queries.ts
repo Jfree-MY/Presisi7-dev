@@ -5,7 +5,9 @@ export type SchoolSettings = {
   id: number;
   school_name: string;
   school_level: string;
+  school_address: string | null;
   logo_url: string | null;
+  theme_color: string;
   default_alpa_cutoff_time: string;
   require_checkout_scan: boolean;
   allow_student_leave_request: boolean;
@@ -22,7 +24,7 @@ export function useSchoolSettings(enabled: boolean) {
       const { data, error } = await getSupabase()
         .from("school_settings")
         .select(
-          "id,school_name,school_level,logo_url,default_alpa_cutoff_time,require_checkout_scan,allow_student_leave_request,attendance_formula,policy_version,updated_at",
+          "id,school_name,school_level,school_address,logo_url,theme_color,default_alpa_cutoff_time,require_checkout_scan,allow_student_leave_request,attendance_formula,policy_version,updated_at",
         )
         .eq("id", 1)
         .single();

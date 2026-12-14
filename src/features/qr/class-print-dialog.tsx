@@ -34,7 +34,7 @@ export function ClassPrintDialog({ open, onClose, classes, initialClassId, onCon
       open={open}
       onClose={onClose}
       title="Cetak kartu semua siswa per kelas"
-      description="Token semua siswa aktif di kelas ini akan diterbitkan ulang. Kartu lama otomatis tidak berlaku."
+      description="Hanya kartu yang sudah terbit yang dicetak. Tidak ada token baru yang dibuat; siswa tanpa kartu dilewati."
     >
       <div className="import-body">
         <div className="form-field">
@@ -78,7 +78,7 @@ export function ClassPrintDialog({ open, onClose, classes, initialClassId, onCon
             }}
           >
             <FileDown size={15} aria-hidden="true" />
-            {isPending ? "Menyiapkan..." : "Terbitkan dan cetak"}
+            {isPending ? "Menyiapkan..." : "Siapkan kartu"}
           </button>
         </div>
       </div>

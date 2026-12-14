@@ -70,9 +70,19 @@ begin
   end if;
   v_created_id := (v_res->'data'->'created'->0->>'id')::uuid;
 
+  v_res := public.rpc_class_delete_impact(v_class_id);
+  if not coalesce((v_res->>'success')::boolean, false)
+     or (v_res->'data'->>'students')::integer < 1 then
+    raise exception 'Class delete impact failed: %', v_res;
+  end if;
+
   v_res := public.rpc_delete_class(v_class_id, 'Uji hapus kelas berisi siswa', gen_random_uuid());
-  if v_res->>'code' <> 'CONFLICT' then
-    raise exception 'Class delete with student must conflict: %', v_res;
+  if not coalesce((v_res->>'success')::boolean, false)
+     or (v_res->'data'->'impact'->>'students')::integer < 1 then
+    raise exception 'Class delete with student must cascade: %', v_res;
+  end if;
+  if not exists (select 1 from public.students where id = v_created_id) then
+    raise exception 'Class delete must keep the student record';
   end if;
 
   v_res := public.rpc_delete_students(
@@ -85,6 +95,12 @@ begin
      or (v_res->'data'->>'skipped_count')::integer <> 1 then
     raise exception 'Bulk delete failed: %', v_res;
   end if;
+
+  v_res := public.rpc_create_class(v_year_id, 'XII Staff', 12, v_wali, gen_random_uuid());
+  if not coalesce((v_res->>'success')::boolean, false) then
+    raise exception 'Empty class create failed: %', v_res;
+  end if;
+  v_class_id := (v_res->'data'->>'id')::uuid;
 
   v_res := public.rpc_delete_class(v_class_id, 'Uji hapus kelas kosong', gen_random_uuid());
   if not coalesce((v_res->>'success')::boolean, false) then

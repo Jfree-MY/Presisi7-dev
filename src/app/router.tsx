@@ -30,6 +30,9 @@ const ForcePasswordPage = lazy(() =>
 const SettingsPage = lazy(() =>
   import("../features/settings/settings-page").then((module) => ({ default: module.SettingsPage })),
 );
+const BackupPage = lazy(() =>
+  import("../features/backup/backup-page").then((module) => ({ default: module.BackupPage })),
+);
 const AcademicYearPage = lazy(() =>
   import("../features/master-data/master-data-page").then((module) => ({
     default: module.AcademicYearPage,
@@ -110,6 +113,7 @@ export const router = createBrowserRouter([
               { path: "/akun-saya", element: <AccountSelfPage /> },
               { path: "/ganti-password", element: <ForcePasswordPage /> },
               { path: "/pengaturan", element: <SettingsPage /> },
+              { path: "/backup", element: <BackupPage /> },
               { path: "/tahun-ajaran", element: <AcademicYearPage /> },
               { path: "/kelas", element: <ClassesPage /> },
               { path: "/data-master", element: <Navigate to="/kelas" replace /> },

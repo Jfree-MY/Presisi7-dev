@@ -12,7 +12,7 @@ npm run build
 npm audit --omit=dev
 ```
 
-Semua perintah harus keluar dengan kode 0. `npm audit` harus melaporkan 0 kerentanan produksi. Unit test saat ini mencakup auth alias, UUID, ringkasan dashboard, ringkasan portal, label audit, validasi presensi manual, format notifikasi, kebijakan password dan HIBP, pembacaan spreadsheet, serta pemulihan kegagalan preload.
+Semua perintah harus keluar dengan kode 0. `npm audit` harus melaporkan 0 kerentanan produksi. Unit test saat ini mencakup auth alias, UUID, ringkasan dashboard, ringkasan portal, label audit, validasi presensi manual, format notifikasi, kebijakan password, pembacaan spreadsheet, serta pemulihan kegagalan preload.
 
 Workflow `.github/workflows/ci.yml` menjalankan typecheck, lint, unit test, dan build pada setiap push ke `main` dan pull request. Jangan merge atau deploy bila CI merah.
 
@@ -76,7 +76,7 @@ Pastikan `consoleErrors` kosong dan `failedResponses` kosong. Jalankan `P7_E2E_M
    - `cron.job` juga memuat `presisi7-maintenance-cleanup` dengan jadwal `0 3 * * 0` dan `active = true`.
    - RPC `rpc_scheduler_health` ada dan hanya dapat dieksekusi admin/TU.
    - Security Advisor tidak menampilkan temuan level `ERROR`.
-5. Jalankan `schema_invariants.sql`, `school_settings_smoke.sql`, `notifications_smoke.sql`, `password_change_smoke.sql`, `maintenance_cleanup_smoke.sql`, `scheduler_health_smoke.sql`, `alpa_after_checkout_smoke.sql`, dan `function_grants_smoke.sql`. Semuanya berjalan di dalam transaksi dan diakhiri rollback, jadi tidak mengubah data.
+5. Jalankan `schema_invariants.sql`, `school_settings_smoke.sql`, `notifications_smoke.sql`, `password_change_smoke.sql`, `maintenance_cleanup_smoke.sql`, `scheduler_health_smoke.sql`, `alpa_after_checkout_smoke.sql`, `backup_restore_reset_smoke.sql`, dan `function_grants_smoke.sql`. Semuanya berjalan di dalam transaksi dan diakhiri rollback, jadi tidak mengubah data.
 
 ## 3. Edge Function
 
@@ -107,7 +107,7 @@ npx supabase secrets set CRON_SECRET="<random-panjang>" --linked
    - **Redirect URLs** domain produksi dan `http://localhost:5173/**`.
 2. Authentication → Providers → Email:
    - **Minimum password length** `8` — terverifikasi 13 Desember 2026: password 7 karakter ditolak dengan `weak_password` (`length`).
-   - **Leaked password protection** native hanya tersedia di paket Pro. Di paket Free, keamanan password ditangani oleh aplikasi (kebijakan + HaveIBeenPwned, lihat `docs/FASE_15_PASSWORD_POLICY.md`). Aktifkan fitur native bila nanti naik ke Pro.
+   - **Leaked password protection** native hanya tersedia di paket Pro. Jangan diaktifkan selama kebijakan aplikasi ini dipakai. Aplikasi hanya membatasi panjang 8-72 karakter; kata sandi umum, NIS, nama, dan email diperbolehkan (lihat `docs/FASE_15_PASSWORD_POLICY.md`).
    - **Allow new users to sign up** harus **nonaktif**. Akun dibuat Admin lewat aplikasi. Terverifikasi 14 Desember 2026: `disable_signup = true` dan permintaan signup publik ditolak tanpa membuat user.
 3. Storage:
    - Bucket `leave-attachments` tetap privat.

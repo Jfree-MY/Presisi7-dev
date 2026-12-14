@@ -22,7 +22,7 @@ import { ClassDialog } from "./class-dialog";
 import { ClassGroupImportDialog } from "./class-group-import-dialog";
 import { ClassMembersDialog } from "./class-members-dialog";
 import { ClassEditDialog } from "./class-edit-dialog";
-import { DeleteDialog } from "./delete-dialog";
+import { ClassDeleteDialog } from "./class-delete-dialog";
 
 const dateFormatter = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
@@ -423,16 +423,10 @@ export function MasterDataPage({ view }: { view: MasterDataView }) {
         onClose={() => setEditClass(null)}
         onSaved={(message) => void handleClassUpdated(message)}
       />
-      <DeleteDialog
+      <ClassDeleteDialog
         open={deleteClassTarget !== null}
         onClose={() => setDeleteClassTarget(null)}
-        title="Hapus kelas"
-        description={
-          deleteClassTarget
-            ? `Kelas ${deleteClassTarget.name} hanya dapat dihapus jika belum memiliki siswa, jadwal, atau riwayat kehadiran.`
-            : ""
-        }
-        confirmLabel="Hapus kelas"
+        target={deleteClassTarget}
         onConfirm={handleDeleteClass}
       />
     </section>

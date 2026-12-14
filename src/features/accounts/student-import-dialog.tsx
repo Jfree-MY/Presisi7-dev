@@ -5,7 +5,6 @@ import { Modal } from "../../components/ui/modal";
 import { invokeEdgeFunction } from "../../lib/functions";
 import { mapWithConcurrency } from "../../lib/concurrency";
 import {
-  checkPasswordBreach,
   MIN_PASSWORD_LENGTH,
   passwordPolicyError,
 } from "../../lib/password-policy";
@@ -120,21 +119,6 @@ export function StudentImportDialog({ open, onClose, onImported }: Props) {
     setIsRunning(true);
 
     try {
-      const uniquePasswords = [...new Set(rows.map((row) => row.password))];
-      const breachResults = await mapWithConcurrency(uniquePasswords, 4, (password) =>
-        checkPasswordBreach(password),
-      );
-      const breached = new Set(
-        uniquePasswords.filter((_, index) => breachResults[index]?.breached === true),
-      );
-      const firstBreached = rows.findIndex((row) => breached.has(row.password));
-      if (firstBreached >= 0) {
-        setError(
-          `Baris ${firstBreached + 2}: kata sandi pernah muncul dalam kebocoran data. Ganti password baris tersebut.`,
-        );
-        return;
-      }
-
       const chunks: InputRow[][] = [];
       const chunkSize = 25;
       for (let index = 0; index < rows.length; index += chunkSize) {

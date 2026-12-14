@@ -1,4 +1,5 @@
 import type { jsPDF } from "jspdf";
+import { hexToRgb, normalizeHex, readableOn } from "../../lib/branding";
 import type { DailyReportRow, MonthlyReportRow } from "./queries";
 import {
   STATUS_ORDER,
@@ -16,17 +17,39 @@ type PdfHeader = {
   school: string;
   meta: string[];
   note?: string;
+  logo: string | null;
+  accent: string;
 };
 
 const PAGE_MARGIN = 12;
 
 function drawHeader(doc: JsPdf, header: PdfHeader): number {
   const width = doc.internal.pageSize.getWidth();
+  if (header.logo) {
+    try {
+      const props = doc.getImageProperties(header.logo);
+      const maxSide = 15;
+      const ratio = props.width / Math.max(1, props.height);
+      const logoWidth = ratio >= 1 ? maxSide : maxSide * ratio;
+      const logoHeight = ratio >= 1 ? maxSide / ratio : maxSide;
+      doc.addImage(header.logo, "PNG", PAGE_MARGIN, 7.5, logoWidth, logoHeight);
+    } catch {
+      // A missing or unreadable logo must not block the report itself.
+    }
+  }
+
   doc.setFont("helvetica", "bold");
   doc.setFontSize(14);
   doc.text(header.title, width / 2, 13, { align: "center" });
   doc.setFontSize(11);
   doc.text(header.school, width / 2, 19, { align: "center" });
+
+  if (header.accent) {
+    const [r, g, b] = hexToRgb(header.accent);
+    doc.setDrawColor(r, g, b);
+    doc.setLineWidth(0.5);
+    doc.line(PAGE_MARGIN, 23.5, width - PAGE_MARGIN, 23.5);
+  }
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
@@ -93,6 +116,8 @@ export type DailyPdfOptions = {
   formattedDate: string;
   className: string;
   schoolName: string;
+  themeColor?: string;
+  schoolLogo?: string | null;
   isNonSchoolDay: boolean;
   rows: DailyReportRow[];
 };
@@ -103,10 +128,15 @@ export async function exportDailyPdf(options: DailyPdfOptions): Promise<void> {
     import("jspdf-autotable"),
   ]);
   const doc = new JsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const accent = normalizeHex(options.themeColor) ?? "#0F766E";
+  const accentRgb = hexToRgb(accent);
+  const onAccent = hexToRgb(readableOn(accent));
 
   const startY = drawHeader(doc, {
     title: "LAPORAN PRESENSI HARIAN",
     school: options.schoolName,
+    logo: options.schoolLogo ?? null,
+    accent,
     meta: [`Kelas: ${options.className}`, `Tanggal: ${options.formattedDate}`],
     ...(options.isNonSchoolDay
       ? { note: "Status: hari libur / tanpa belajar pada kalender sekolah" }
@@ -138,8 +168,8 @@ export async function exportDailyPdf(options: DailyPdfOptions): Promise<void> {
       lineWidth: 0.15,
     },
     headStyles: {
-      fillColor: [37, 65, 229],
-      textColor: [255, 255, 255],
+      fillColor: accentRgb,
+      textColor: onAccent,
       fontStyle: "bold",
       fontSize: 8,
       halign: "center",
@@ -183,6 +213,8 @@ export type MonthlyPdfOptions = {
   formattedMonth: string;
   className: string;
   schoolName: string;
+  themeColor?: string;
+  schoolLogo?: string | null;
   days: number;
   dayTypes: Record<string, string>;
   rows: MonthlyReportRow[];
@@ -197,6 +229,9 @@ export async function exportMonthlyPdf(options: MonthlyPdfOptions): Promise<void
     import("jspdf-autotable"),
   ]);
   const doc = new JsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const accent = normalizeHex(options.themeColor) ?? "#0F766E";
+  const accentRgb = hexToRgb(accent);
+  const onAccent = hexToRgb(readableOn(accent));
 
   const dayList = Array.from({ length: options.days }, (_, index) => index + 1);
   const kinds = new Map<number, DayKind>();
@@ -222,6 +257,8 @@ export async function exportMonthlyPdf(options: MonthlyPdfOptions): Promise<void
     const startY = drawHeader(doc, {
       title: "LAPORAN PRESENSI BULANAN",
       school: options.schoolName,
+      logo: options.schoolLogo ?? null,
+      accent,
       meta: [
         `Kelas: ${options.className}`,
         `Bulan: ${options.formattedMonth}`,
@@ -308,8 +345,8 @@ export async function exportMonthlyPdf(options: MonthlyPdfOptions): Promise<void
         lineWidth: 0.12,
       },
       headStyles: {
-        fillColor: [37, 65, 229],
-        textColor: [255, 255, 255],
+        fillColor: accentRgb,
+        textColor: onAccent,
         fontStyle: "bold",
         fontSize: 7,
         halign: "center",

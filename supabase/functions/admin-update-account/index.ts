@@ -5,7 +5,7 @@ import {
   transportError,
 } from "../_shared/http.ts";
 import { bearerToken, serviceClient } from "../_shared/supabase.ts";
-import { checkPasswordBreach, passwordPolicyError } from "../_shared/password.ts";
+import { passwordPolicyError } from "../_shared/password.ts";
 
 const INTERNAL_AUTH_DOMAIN = "auth.presisi7.invalid";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -170,14 +170,6 @@ Deno.serve(async (req) => {
       const policyMessage = passwordPolicyError(password, { nis, fullName });
       if (policyMessage) {
         return transportError("VALIDATION_ERROR", policyMessage, 400);
-      }
-      const breach = await checkPasswordBreach(password);
-      if (breach.breached) {
-        return transportError(
-          "VALIDATION_ERROR",
-          "Kata sandi pernah muncul dalam kebocoran data. Gunakan kata sandi lain.",
-          400,
-        );
       }
     }
 

@@ -1,22 +1,33 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Building2, Clock3, LockKeyhole, ShieldCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  Building2,
+  Check,
+  Clock3,
+  ImagePlus,
+  LockKeyhole,
+  Palette,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import { getSupabase } from "../../lib/supabase";
 import { unwrapRpc } from "../../lib/rpc";
 import { newUuid } from "../../lib/uuid";
-import { useSchoolSettings } from "./queries";
+import {
+  LEVEL_LABELS,
+  THEME_PRESETS,
+  normalizeHex,
+  readableOn,
+  FALLBACK_BRANDING,
+} from "../../lib/branding";
+import { SchoolLogo } from "../../components/branding/school-logo";
+import { useSchoolSettings, type SchoolSettings } from "./queries";
 
 const SCHOOL_LEVELS = ["SD", "SMP", "SMA", "SMK", "MI", "MTS", "MA"];
 
-const levelLabels: Record<string, string> = {
-  SD: "SD",
-  SMP: "SMP",
-  SMA: "SMA",
-  SMK: "SMK",
-  MI: "MI",
-  MTS: "MTs",
-  MA: "MA",
-};
+const MAX_LOGO_BYTES = 5 * 1024 * 1024;
+const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 const updatedFormatter = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
@@ -26,6 +37,14 @@ const updatedFormatter = new Intl.DateTimeFormat("id-ID", {
   minute: "2-digit",
   timeZone: "Asia/Jakarta",
 });
+
+function fileExtension(file: File): string {
+  const fromName = file.name.split(".").pop()?.toLowerCase();
+  if (fromName && /^[a-z0-9]{2,5}$/.test(fromName)) return fromName;
+  if (file.type === "image/jpeg") return "jpg";
+  if (file.type === "image/webp") return "webp";
+  return "png";
+}
 
 export function SettingsPage() {
   const queryClient = useQueryClient();
@@ -42,6 +61,12 @@ export function SettingsPage() {
 
   const [schoolName, setSchoolName] = useState("");
   const [schoolLevel, setSchoolLevel] = useState("SMA");
+  const [schoolAddress, setSchoolAddress] = useState("");
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [themeColor, setThemeColor] = useState(FALLBACK_BRANDING.theme_color);
   const [cutoff, setCutoff] = useState("08:30");
   const [formula, setFormula] = useState("hadir_plus_terlambat");
   const [requireCheckout, setRequireCheckout] = useState(true);
@@ -54,17 +79,55 @@ export function SettingsPage() {
     const settings = settingsQuery.data;
     setSchoolName(settings.school_name);
     setSchoolLevel(settings.school_level);
+    setSchoolAddress(settings.school_address ?? "");
+    setLogoUrl(settings.logo_url);
+    setThemeColor(normalizeHex(settings.theme_color) ?? FALLBACK_BRANDING.theme_color);
     setCutoff(settings.default_alpa_cutoff_time.slice(0, 5));
     setFormula(settings.attendance_formula);
     setRequireCheckout(settings.require_checkout_scan);
     setAllowStudentRequest(settings.allow_student_leave_request);
   }, [settingsQuery.data]);
 
+  useEffect(() => {
+    if (!logoFile) {
+      setLogoPreview(null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(logoFile);
+    setLogoPreview(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [logoFile]);
+
+  const effectiveTheme = normalizeHex(themeColor) ?? FALLBACK_BRANDING.theme_color;
+
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const { data, error: rpcError } = await getSupabase().rpc("rpc_update_school_settings", {
+      const normalizedTheme = normalizeHex(themeColor);
+      if (!normalizedTheme) throw new Error("Warna tema harus berupa kode hex, misalnya #0F766E.");
+
+      let nextLogoUrl = logoUrl;
+
+      if (logoFile) {
+        const path = `logos/${newUuid()}.${fileExtension(logoFile)}`;
+        const { error: uploadError } = await getSupabase()
+          .storage.from("school-assets")
+          .upload(path, logoFile, {
+            cacheControl: "31536000",
+            contentType: logoFile.type,
+            upsert: false,
+          });
+        if (uploadError) {
+          throw new Error("Logo gagal diunggah. Periksa koneksi lalu coba lagi.");
+        }
+        nextLogoUrl = getSupabase().storage.from("school-assets").getPublicUrl(path).data.publicUrl;
+      }
+
+      const { data, error: rpcError } = await getSupabase().rpc("rpc_save_school_settings", {
         p_school_name: schoolName.trim(),
         p_school_level: schoolLevel,
+        p_school_address: schoolAddress.trim(),
+        p_logo_url: nextLogoUrl ?? "",
+        p_theme_color: normalizedTheme,
         p_default_alpa_cutoff_time: cutoff,
         p_require_checkout_scan: requireCheckout,
         p_allow_student_leave_request: allowStudentRequest,
@@ -72,14 +135,17 @@ export function SettingsPage() {
         p_idempotency_key: newUuid(),
       });
       if (rpcError) throw rpcError;
-      return unwrapRpc<{ policy_version: number }>(data);
+      return unwrapRpc<SchoolSettings>(data);
     },
     onSuccess: async (result) => {
       setError(null);
       setNotice(`Pengaturan sekolah disimpan. Kebijakan aktif versi ${result.policy_version}.`);
+      setLogoFile(null);
+      setLogoUrl(result.logo_url ?? null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["school-settings"] }),
         queryClient.invalidateQueries({ queryKey: ["school-settings-formula"] }),
+        queryClient.invalidateQueries({ queryKey: ["school-branding"] }),
         queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] }),
         queryClient.invalidateQueries({ queryKey: ["dashboard-trend"] }),
       ]);
@@ -90,6 +156,27 @@ export function SettingsPage() {
     },
   });
 
+  const handleLogoSelect = (file: File | null) => {
+    setLogoError(null);
+    if (!file) return;
+    if (!LOGO_TYPES.includes(file.type)) {
+      setLogoError("Pilih berkas PNG, JPG, atau WebP.");
+      return;
+    }
+    if (file.size > MAX_LOGO_BYTES) {
+      setLogoError("Ukuran logo maksimal 5 MB.");
+      return;
+    }
+    setLogoFile(file);
+  };
+
+  const handleRemoveLogo = () => {
+    setLogoFile(null);
+    setLogoPreview(null);
+    setLogoUrl(null);
+    setLogoError(null);
+  };
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     setError(null);
@@ -97,6 +184,14 @@ export function SettingsPage() {
 
     if (schoolName.trim().length < 2 || schoolName.trim().length > 120) {
       setError("Nama sekolah harus 2-120 karakter.");
+      return;
+    }
+    if (schoolAddress.trim().length > 240) {
+      setError("Alamat sekolah maksimal 240 karakter.");
+      return;
+    }
+    if (!normalizeHex(themeColor)) {
+      setError("Warna tema harus berupa kode hex, misalnya #0F766E.");
       return;
     }
     if (!cutoff) {
@@ -133,7 +228,7 @@ export function SettingsPage() {
       <section className="page-content settings-page">
         <header className="page-heading">
           <div>
-            <p className="eyebrow">PENGATURAN</p>
+            <p className="eyebrow">Pengaturan</p>
             <h1>Pengaturan sekolah</h1>
           </div>
         </header>
@@ -175,16 +270,20 @@ export function SettingsPage() {
   }
 
   const settings = settingsQuery.data;
+  const previewBranding = {
+    school_name: schoolName.trim() || FALLBACK_BRANDING.school_name,
+    logo_url: logoPreview ?? logoUrl,
+  };
 
   return (
     <section className="page-content settings-page">
       <header className="page-heading">
         <div>
-          <p className="eyebrow">PENGATURAN</p>
-          <h1>Pengaturan sekolah</h1>
+          <p className="eyebrow">Pengaturan</p>
+          <h1>Identitas dan kebijakan sekolah</h1>
           <p className="muted">
-            Atur identitas sekolah dan kebijakan kehadiran. Perubahan langsung dipakai dashboard, laporan, portal,
-            dan job alpa.
+            Identitas sekolah tampil di halaman login dan dashboard. Warna tema dipakai sebagai aksen tombol,
+            menu aktif, dan elemen fokus di seluruh aplikasi.
           </p>
         </div>
       </header>
@@ -201,9 +300,48 @@ export function SettingsPage() {
           <div className="panel-head">
             <div>
               <h2 id="settings-identity-title">
-                <Building2 size={16} aria-hidden="true" /> Identitas sekolah
+                <Building2 size={17} aria-hidden="true" /> Identitas sekolah
               </h2>
-              <p className="muted">Nama dan jenjang dipakai pada judul laporan serta tampilan aplikasi.</p>
+              <p className="muted">Nama, jenjang, alamat, dan logo dipakai pada halaman login serta dashboard.</p>
+            </div>
+          </div>
+
+          <div className="branding-logo-field">
+            <div className="branding-logo-preview">
+              <SchoolLogo branding={previewBranding} size="lg" />
+            </div>
+            <div className="branding-logo-copy">
+              <span className="field-label">Logo sekolah</span>
+              <p className="field-hint">
+                Tampil di halaman login dan dashboard. Gunakan PNG, JPG, atau WebP maksimal 5 MB dengan latar
+                transparan atau putih.
+              </p>
+              <div className="branding-logo-actions">
+                <label className="button-outline" htmlFor="settings-logo">
+                  <ImagePlus size={16} aria-hidden="true" />
+                  {logoPreview || logoUrl ? "Ganti logo" : "Pilih logo"}
+                </label>
+                <input
+                  id="settings-logo"
+                  className="file-input-native"
+                  type="file"
+                  accept={LOGO_TYPES.join(",")}
+                  onChange={(event) => handleLogoSelect(event.target.files?.[0] ?? null)}
+                  disabled={saveMutation.isPending}
+                />
+                {logoPreview || logoUrl ? (
+                  <button
+                    type="button"
+                    className="button-quiet"
+                    onClick={handleRemoveLogo}
+                    disabled={saveMutation.isPending}
+                  >
+                    <Trash2 size={15} aria-hidden="true" /> Hapus
+                  </button>
+                ) : null}
+              </div>
+              {logoError ? <p className="field-error" role="alert">{logoError}</p> : null}
+              {logoFile ? <p className="field-hint">Logo baru disimpan saat pengaturan disimpan.</p> : null}
             </div>
           </div>
 
@@ -227,18 +365,117 @@ export function SettingsPage() {
                 disabled={saveMutation.isPending}
               >
                 {SCHOOL_LEVELS.map((level) => (
-                  <option key={level} value={level}>{levelLabels[level] ?? level}</option>
+                  <option key={level} value={level}>{LEVEL_LABELS[level] ?? level}</option>
                 ))}
               </select>
             </div>
+            <div className="form-field form-field-full">
+              <label className="field-label" htmlFor="settings-school-address">Alamat sekolah</label>
+              <textarea
+                id="settings-school-address"
+                value={schoolAddress}
+                onChange={(event) => setSchoolAddress(event.target.value)}
+                maxLength={240}
+                rows={2}
+                placeholder="Jalan, nomor, kelurahan, kecamatan, kabupaten/kota"
+                disabled={saveMutation.isPending}
+              />
+              <span className="field-hint">{schoolAddress.trim().length}/240 karakter. Boleh dikosongkan.</span>
+            </div>
           </div>
+        </section>
+
+        <section className="panel" aria-labelledby="settings-theme-title">
+          <div className="panel-head">
+            <div>
+              <h2 id="settings-theme-title">
+                <Palette size={17} aria-hidden="true" /> Warna tema
+              </h2>
+              <p className="muted">
+                Warna dipakai untuk tombol utama, menu aktif, dan penanda fokus. Teks di atas warna dipilih
+                otomatis agar tetap terbaca.
+              </p>
+            </div>
+          </div>
+
+          <fieldset className="theme-fieldset">
+            <legend className="field-label">Pilihan warna</legend>
+            <div className="theme-swatches">
+              {THEME_PRESETS.map((preset) => {
+                const selected = effectiveTheme === preset.value;
+                return (
+                  <label
+                    key={preset.value}
+                    className={selected ? "theme-swatch-option selected" : "theme-swatch-option"}
+                  >
+                    <input
+                      className="file-input-native"
+                      type="radio"
+                      name="theme-color"
+                      value={preset.value}
+                      checked={selected}
+                      onChange={() => setThemeColor(preset.value)}
+                      disabled={saveMutation.isPending}
+                    />
+                    <span
+                      className="theme-swatch"
+                      style={{ background: preset.value }}
+                      aria-hidden="true"
+                    >
+                      {selected ? <Check size={15} /> : null}
+                    </span>
+                    <span>{preset.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+            <div className="theme-custom">
+              <input
+                type="color"
+                id="settings-theme-color"
+                value={effectiveTheme}
+                onChange={(event) => setThemeColor(event.target.value.toUpperCase())}
+                disabled={saveMutation.isPending}
+                aria-label="Pilih warna tema khusus"
+              />
+              <div className="form-field">
+                <label className="field-label" htmlFor="settings-theme-hex">Kode warna</label>
+                <input
+                  id="settings-theme-hex"
+                  value={themeColor}
+                  onChange={(event) => setThemeColor(event.target.value)}
+                  onBlur={() => setThemeColor((current) => normalizeHex(current) ?? current)}
+                  maxLength={7}
+                  spellCheck={false}
+                  disabled={saveMutation.isPending}
+                  aria-invalid={!normalizeHex(themeColor)}
+                />
+                {!normalizeHex(themeColor) ? (
+                  <span className="field-error">Gunakan format #RRGGBB.</span>
+                ) : null}
+              </div>
+            </div>
+            <div
+              className="theme-preview"
+              style={{
+                background: effectiveTheme,
+                color: readableOn(effectiveTheme),
+              }}
+            >
+              <strong>{previewBranding.school_name}</strong>
+              <span>Pratinjau warna tema di tombol dan menu</span>
+              <span className="theme-preview-button" style={{ color: effectiveTheme, background: readableOn(effectiveTheme) }}>
+                Tombol utama
+              </span>
+            </div>
+          </fieldset>
         </section>
 
         <section className="panel" aria-labelledby="settings-attendance-title">
           <div className="panel-head">
             <div>
               <h2 id="settings-attendance-title">
-                <Clock3 size={16} aria-hidden="true" /> Kebijakan kehadiran
+                <Clock3 size={17} aria-hidden="true" /> Kebijakan kehadiran
               </h2>
               <p className="muted">Nilai ini dipakai scanner, laporan, portal siswa, dan perhitungan alpa.</p>
             </div>
