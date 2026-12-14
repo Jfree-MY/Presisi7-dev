@@ -1465,3 +1465,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .wizard-mode input[type="radio"],
 .year-wizard .form-check input[type="checkbox"] { width: auto; flex: none; }
 .wizard-mode input[type="radio"] { margin: 2px 0 0; }
+
+/* Range report export actions */
+.report-export-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.report-export-actions .button-outline { margin-top: 0; }
+@media (max-width: 640px) {
+  .report-export-actions { width: 100%; margin-left: 0; }
+  .report-export-actions .button-outline { flex: 1 1 auto; }
+}

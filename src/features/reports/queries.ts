@@ -179,6 +179,37 @@ export function useMonthlyReport(filters: MonthlyFilters, enabled: boolean) {
   });
 }
 
+export async function fetchAllRangeRecap(filters: {
+  startDate: string;
+  endDate: string;
+  classId: string;
+  search: string;
+}): Promise<RecapRow[]> {
+  const rows: RecapRow[] = [];
+  const pageSize = 200;
+  let offset = 0;
+  while (true) {
+    const search = filters.search.trim();
+    const { data, error } = await getSupabase().rpc("rpc_attendance_student_recap", {
+      p_start_date: filters.startDate,
+      p_end_date: filters.endDate,
+      ...(filters.classId ? { p_class_id: filters.classId } : {}),
+      ...(search ? { p_search: search } : {}),
+      p_limit: pageSize,
+      p_offset: offset,
+    });
+    if (error) throw error;
+    const payload = unwrapRpc<{ rows: RecapRow[]; total: number }>(data);
+    rows.push(...payload.rows);
+    if (rows.length >= payload.total || payload.rows.length === 0) break;
+    if (rows.length >= 5000) {
+      throw new Error("Data lebih dari 5000 siswa. Persempit rentang atau filter kelas.");
+    }
+    offset += pageSize;
+  }
+  return rows;
+}
+
 export function useAttendanceRange(filters: {
   startDate: string;
   endDate: string;

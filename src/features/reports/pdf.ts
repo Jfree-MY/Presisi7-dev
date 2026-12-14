@@ -1,6 +1,6 @@
 import type { jsPDF } from "jspdf";
 import { hexToRgb, normalizeHex, readableOn } from "../../lib/branding";
-import type { DailyReportRow, MonthlyReportRow } from "./queries";
+import type { DailyReportRow, MonthlyReportRow, RecapRow } from "./queries";
 import {
   STATUS_ORDER,
   dayDate,
@@ -379,4 +379,154 @@ export async function exportMonthlyPdf(options: MonthlyPdfOptions): Promise<void
 
   drawFooters(doc, options.schoolName);
   doc.save(`presensi-bulanan-${options.month}.pdf`);
+}
+
+export type RangeClassSummary = {
+  class_name: string;
+  counts: Record<string, number>;
+  total: number;
+  present: number;
+  rate: number;
+};
+
+export type RangePdfOptions = {
+  startDate: string;
+  endDate: string;
+  formattedRange: string;
+  className: string;
+  schoolName: string;
+  themeColor?: string;
+  schoolLogo?: string | null;
+  formula: string;
+  totalRecords: number;
+  attendanceRate: number;
+  classRows: RangeClassSummary[];
+  rows: RecapRow[];
+};
+
+export async function exportRangePdf(options: RangePdfOptions): Promise<void> {
+  const [{ jsPDF: JsPDF }, { default: autoTable }] = await Promise.all([
+    import("jspdf"),
+    import("jspdf-autotable"),
+  ]);
+  const doc = new JsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const accent = normalizeHex(options.themeColor) ?? "#0F766E";
+  const accentRgb = hexToRgb(accent);
+  const onAccent = hexToRgb(readableOn(accent));
+  const formulaLabel =
+    options.formula === "hadir_plus_terlambat" ? "Hadir + terlambat" : "Hadir saja";
+
+  const startY = drawHeader(doc, {
+    title: "REKAP KEHADIRAN RENTANG TANGGAL",
+    school: options.schoolName,
+    logo: options.schoolLogo ?? null,
+    accent,
+    meta: [
+      `Rentang: ${options.formattedRange}`,
+      `Kelas: ${options.className}`,
+      `Total catatan: ${options.totalRecords}`,
+      `Tingkat kehadiran: ${formatRate(options.attendanceRate)} (${formulaLabel})`,
+    ],
+  });
+
+  const statusColumns = STATUS_ORDER.map((status) => statusLabels[status]);
+  let nextY = startY;
+
+  if (options.classRows.length > 0) {
+    autoTable(doc, {
+      startY: nextY,
+      margin: { left: PAGE_MARGIN, right: PAGE_MARGIN },
+      head: [["Kelas", ...statusColumns, "Total", "Kehadiran"]],
+      body: options.classRows.map((row) => [
+        row.class_name,
+        ...STATUS_ORDER.map((status) => row.counts[status] ?? 0),
+        row.total,
+        row.total > 0 ? formatRate(row.rate) : "-",
+      ]),
+      theme: "grid",
+      styles: {
+        font: "helvetica",
+        fontSize: 7.5,
+        cellPadding: 1.5,
+        textColor: [30, 41, 59],
+        lineColor: [203, 213, 225],
+        lineWidth: 0.12,
+      },
+      headStyles: {
+        fillColor: accentRgb,
+        textColor: onAccent,
+        fontStyle: "bold",
+        fontSize: 7.5,
+        halign: "center",
+      },
+      columnStyles: {
+        0: { cellWidth: 45, halign: "left" },
+      },
+    });
+    nextY = lastTableY(doc, nextY) + 8;
+  }
+
+  if (nextY > doc.internal.pageSize.getHeight() - 45) {
+    doc.addPage();
+    nextY = drawHeader(doc, {
+      title: "REKAP KEHADIRAN RENTANG TANGGAL",
+      school: options.schoolName,
+      logo: options.schoolLogo ?? null,
+      accent,
+      meta: [
+        `Rentang: ${options.formattedRange}`,
+        `Kelas: ${options.className}`,
+        `Lanjutan rekap per siswa`,
+      ],
+    });
+  }
+
+  autoTable(doc, {
+    startY: nextY,
+    margin: { left: PAGE_MARGIN, right: PAGE_MARGIN },
+    head: [[
+      "No",
+      "NIS",
+      "Nama",
+      "Kelas",
+      ...statusColumns,
+      "Total",
+      "Kehadiran",
+    ]],
+    body: options.rows.map((row, index) => [
+      index + 1,
+      row.nis,
+      row.student_name,
+      row.class_name,
+      ...STATUS_ORDER.map((status) => row[status]),
+      row.total,
+      formatRate(row.attendance_rate),
+    ]),
+    theme: "grid",
+    styles: {
+      font: "helvetica",
+      fontSize: 7.5,
+      cellPadding: 1.3,
+      overflow: "linebreak",
+      textColor: [30, 41, 59],
+      lineColor: [203, 213, 225],
+      lineWidth: 0.12,
+    },
+    headStyles: {
+      fillColor: accentRgb,
+      textColor: onAccent,
+      fontStyle: "bold",
+      fontSize: 7,
+      halign: "center",
+    },
+    columnStyles: {
+      0: { cellWidth: 9, halign: "center" },
+      1: { cellWidth: 19, halign: "center" },
+      2: { cellWidth: 52, halign: "left" },
+      3: { cellWidth: 24, halign: "center" },
+    },
+  });
+
+  drawFooters(doc, options.schoolName);
+  doc.save(`rekap-presensi-${options.startDate}-${options.endDate}.pdf`);
 }

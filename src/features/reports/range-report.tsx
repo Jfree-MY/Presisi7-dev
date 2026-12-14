@@ -1,8 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, CalendarRange, Download, Search, Users } from "lucide-react";
-import { useAttendanceRange, type RecapRow, type ReportClass } from "./queries";
+import { BarChart3, CalendarRange, FileSpreadsheet, FileText, Search, Users } from "lucide-react";
+import { fetchAllRangeRecap, useAttendanceRange, type RecapRow, type ReportClass } from "./queries";
+import { downloadXls } from "./export";
+import { exportRangePdf } from "./pdf";
+import { useSchoolBranding } from "../../app/branding-provider";
+import { loadPngImage } from "../../lib/image";
 import {
   STATUS_ORDER,
+  formatLongDate,
   formatRate,
   jakartaToday,
   shiftDays,
@@ -21,6 +26,11 @@ type Props = {
 };
 
 export function RangeReport({ classes, formula }: Props) {
+  const { branding } = useSchoolBranding();
+  const [isExporting, setIsExporting] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [startDate, setStartDate] = useState(monthStart);
   const [endDate, setEndDate] = useState(jakartaToday);
   const [classId, setClassId] = useState("");
@@ -73,6 +83,114 @@ export function RangeReport({ classes, formula }: Props) {
   const recapRows = recapQuery.data?.rows ?? [];
   const totalPages = Math.max(1, Math.ceil(recapTotal / PAGE_SIZE));
 
+  const selectedClassName = classes.find((item) => item.id === classId)?.name ?? "Semua kelas";
+
+  const pdfClassRows = classRows.map((row) => {
+    const present =
+      (row.counts.hadir ?? 0) +
+      (formula === "hadir_plus_terlambat" ? row.counts.terlambat ?? 0 : 0);
+    return {
+      class_name: row.class_name,
+      counts: row.counts,
+      total: row.total,
+      present,
+      rate: row.total > 0 ? (present / row.total) * 100 : 0,
+    };
+  });
+
+  const handleExportXls = async () => {
+    setExportError(null);
+    setExportNotice(null);
+    setIsExporting(true);
+    try {
+      const exportRows = await fetchAllRangeRecap({
+        startDate,
+        endDate,
+        classId,
+        search: debouncedSearch,
+      });
+      if (exportRows.length === 0) throw new Error("Tidak ada data pada rentang dan filter ini.");
+      const logo = branding.logo_url ? await loadPngImage(branding.logo_url) : null;
+      await downloadXls({
+        fileName: `rekap-presensi-${startDate}-${endDate}.xlsx`,
+        sheetName: "Rentang",
+        title: "REKAP KEHADIRAN RENTANG TANGGAL",
+        schoolName: branding.school_name,
+        themeColor: branding.theme_color,
+        schoolLogo: logo,
+        meta: [
+          `Rentang: ${formatLongDate(startDate)} sampai ${formatLongDate(endDate)}`,
+          `Kelas: ${selectedClassName}`,
+          `Jumlah siswa: ${exportRows.length}`,
+          `Formula kehadiran: ${formula === "hadir_plus_terlambat" ? "hadir + terlambat" : "hadir saja"}`,
+          ...(debouncedSearch ? [`Pencarian: ${debouncedSearch}`] : []),
+        ],
+        legend: STATUS_ORDER.map((status) => statusLabels[status]),
+        header: [
+          "No",
+          "NIS",
+          "Nama",
+          "Kelas",
+          ...STATUS_ORDER.map((status) => statusLabels[status]),
+          "Total",
+          "Kehadiran",
+        ],
+        rows: exportRows.map((row, index) => [
+          index + 1,
+          row.nis,
+          row.student_name,
+          row.class_name,
+          ...STATUS_ORDER.map((status) => row[status]),
+          row.total,
+          formatRate(row.attendance_rate),
+        ]),
+        widths: [6, 16, 34, 18, 9, 10, 8, 8, 8, 8, 9, 11],
+        leftColumns: [2],
+        print: { fitToWidth: 1, repeatColumns: "A:D" },
+      });
+      setExportNotice(`Rekap ${exportRows.length} siswa diunduh sebagai Excel.`);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : "Ekspor Excel gagal.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleExportPdf = async () => {
+    setExportError(null);
+    setExportNotice(null);
+    setIsExportingPdf(true);
+    try {
+      const exportRows = await fetchAllRangeRecap({
+        startDate,
+        endDate,
+        classId,
+        search: debouncedSearch,
+      });
+      if (exportRows.length === 0) throw new Error("Tidak ada data pada rentang dan filter ini.");
+      const logo = branding.logo_url ? await loadPngImage(branding.logo_url) : null;
+      await exportRangePdf({
+        startDate,
+        endDate,
+        formattedRange: `${formatLongDate(startDate)} sampai ${formatLongDate(endDate)}`,
+        className: selectedClassName + (debouncedSearch ? ` (cari: ${debouncedSearch})` : ""),
+        schoolName: branding.school_name,
+        themeColor: branding.theme_color,
+        schoolLogo: logo?.dataUrl ?? null,
+        formula,
+        totalRecords,
+        attendanceRate,
+        classRows: pdfClassRows,
+        rows: exportRows,
+      });
+      setExportNotice(`Rekap ${exportRows.length} siswa diunduh sebagai PDF.`);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : "Ekspor PDF gagal.");
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
   return (
     <>
       <div className="panel report-filter-panel">
@@ -119,8 +237,31 @@ export function RangeReport({ classes, formula }: Props) {
             Reset
           </button>
           <span className="report-range-note"><CalendarRange size={15} aria-hidden="true" /> {startDate} s.d. {endDate}</span>
+          <div className="report-export-actions">
+            <button
+              type="button"
+              className="button-outline button-compact"
+              onClick={() => void handleExportXls()}
+              disabled={!rangeValid || summaryQuery.isLoading || recapQuery.isLoading || isExporting || isExportingPdf || totalRecords === 0}
+            >
+              <FileSpreadsheet size={14} aria-hidden="true" />
+              {isExporting ? "Menyiapkan..." : "Ekspor .xlsx"}
+            </button>
+            <button
+              type="button"
+              className="button-outline button-compact"
+              onClick={() => void handleExportPdf()}
+              disabled={!rangeValid || summaryQuery.isLoading || recapQuery.isLoading || isExporting || isExportingPdf || totalRecords === 0}
+            >
+              <FileText size={14} aria-hidden="true" />
+              {isExportingPdf ? "Menyiapkan..." : "Ekspor PDF"}
+            </button>
+          </div>
         </div>
       </div>
+
+      {exportNotice ? <p className="alert-success" role="status">{exportNotice}</p> : null}
+      {exportError ? <p className="alert-error" role="alert">{exportError}</p> : null}
 
       {!rangeValid ? (
         <p className="alert-error" role="alert">Tanggal selesai tidak boleh sebelum tanggal mulai.</p>
@@ -267,7 +408,7 @@ export function RangeReport({ classes, formula }: Props) {
       )}
 
       <p className="report-footnote">
-        <Download size={14} aria-hidden="true" /> Untuk unduhan Excel, gunakan tab Harian atau Bulanan.
+        <FileSpreadsheet size={14} aria-hidden="true" /> Unduhan mengikuti filter tanggal, kelas, dan pencarian yang aktif.
       </p>
     </>
   );
