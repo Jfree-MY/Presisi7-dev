@@ -320,8 +320,10 @@ export function AcademicYearWizard({ open, onClose, onSaved }: Props) {
 
         {targetYear ? (
           <div className="alert-warning form-field-full" role="status">
-            Memakai tahun ajaran <strong>{targetYear.name}</strong> ({targetYear.start_date} sampai {targetYear.end_date}).
-            Nama dan tanggal tidak diubah.
+            <span>
+              Memakai tahun ajaran <strong>{targetYear.name}</strong> ({targetYear.start_date} sampai{" "}
+              {targetYear.end_date}). Nama dan tanggal tidak diubah.
+            </span>
           </div>
         ) : (
           <>
