@@ -127,7 +127,7 @@ const errorHints: Record<string, string> = {
   OUTSIDE_CHECKIN_WINDOW: "Waktu scan masuk berada di luar jadwal kelas.",
   OUTSIDE_CHECKOUT_WINDOW: "Waktu scan pulang berada di luar jadwal kelas.",
   ALREADY_RECORDED: "Siswa sudah memiliki catatan kehadiran untuk hari ini.",
-  CHECKIN_REQUIRED: "Belum ada check-in, jadi check-out tidak dapat dicatat.",
+  CHECKIN_REQUIRED: "Belum ada catatan masuk, jadi pulang tidak dapat dicatat.",
   ERR_UNAUTHORIZED_DEVICE: "Perangkat tidak dikenali. Pasangkan ulang perangkat ini.",
   INVALID_QR_TOKEN: "Token QR tidak valid atau bukan token Presisi7.",
   TOKEN_REVOKED: "Token QR sudah dicabut. Cetak ulang kartu siswa.",
@@ -1019,7 +1019,7 @@ export function ScannerPage() {
                     <strong>{result.data.student_name}</strong>
                     <span>{result.data.class_name ?? "Tanpa kelas"} · NIS {result.data.nis}</span>
                     <span className="scan-status">{statusLabels[result.data.status] ?? result.data.status}</span>
-                    <span>{result.data.event_type === "check_out" ? "Check-out" : "Check-in"} pukul {timeFormatter.format(new Date(result.data.recorded_at))} WIB</span>
+                    <span>{result.data.event_type === "check_out" ? "Pulang" : "Masuk"} pukul {timeFormatter.format(new Date(result.data.recorded_at))} WIB</span>
                     {result.data.replayed ? <span>Permintaan yang sama, hasil sebelumnya.</span> : null}
                     {lastDurationMs !== null ? (
                       <span className="field-hint">Diproses dalam {lastDurationMs} ms</span>

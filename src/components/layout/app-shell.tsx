@@ -1,4 +1,4 @@
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useRef, useState, Suspense } from "react";
 import { NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -96,6 +96,8 @@ export function AppShell() {
   const { user, signOut } = useAuth();
   const location = useLocation();
   const [navOpen, setNavOpen] = useState(false);
+  const navRef = useRef<HTMLElement | null>(null);
+  const isProduction = import.meta.env.PROD;
 
   const { data: me } = useQuery({
     queryKey: ["me", user?.id ?? "anonymous"],
@@ -133,6 +135,19 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [navOpen]);
 
+  useEffect(() => {
+    const rail = navRef.current;
+    const active = rail?.querySelector<HTMLElement>(".rail-link.active");
+    if (!rail || !active) return;
+    const top = active.offsetTop;
+    const bottom = top + active.offsetHeight;
+    if (top < rail.scrollTop) {
+      rail.scrollTop = top - 12;
+    } else if (bottom > rail.scrollTop + rail.clientHeight) {
+      rail.scrollTop = bottom - rail.clientHeight + 12;
+    }
+  }, [location.pathname]);
+
   const handleSignOut = async () => {
     try {
       await signOut();
@@ -144,7 +159,7 @@ export function AppShell() {
   const displayName = me?.fullName ?? user?.email ?? "Pengguna";
   const initial = displayName.trim().charAt(0).toUpperCase() || "P";
   const roleLabel = me?.role ? roleLabels[me.role] : "Memuat role";
-  const currentLabel = breadcrumbLabels[location.pathname] ?? "Workspace";
+  const currentLabel = breadcrumbLabels[location.pathname] ?? "Beranda";
   const visibleNav = me?.role
     ? navItems.filter((item) => item.roles.includes(me.role as AppRole))
     : navItems.filter((item) => item.to === "/dashboard");
@@ -167,6 +182,7 @@ export function AppShell() {
 
       <aside
         id="primary-navigation"
+        ref={navRef}
         className={navOpen ? "nav-rail open" : "nav-rail"}
         aria-label="Navigasi utama"
       >
@@ -188,6 +204,7 @@ export function AppShell() {
               <NavLink
                 key={item.to}
                 to={item.to}
+                end
                 className={({ isActive }) => (isActive ? "rail-link active" : "rail-link")}
               >
                 <Icon size={20} aria-hidden="true" />
@@ -212,11 +229,13 @@ export function AppShell() {
               <Menu size={19} aria-hidden="true" />
             </button>
             <span className="breadcrumb">
-              Workspace <b>/</b> <strong>{currentLabel}</strong>
+              Presisi7 <b>/</b> <strong>{currentLabel}</strong>
             </span>
           </div>
           <div className="topbar-actions">
-            <span className="environment-pill"><i aria-hidden="true" /> Development</span>
+            <span className={`environment-pill${isProduction ? " environment-pill-live" : ""}`}>
+              <i aria-hidden="true" /> {isProduction ? "Produksi" : "Mode uji"}
+            </span>
             <NotificationBell />
             <div className="profile-chip">
               <div className="avatar" aria-hidden="true">{initial}</div>

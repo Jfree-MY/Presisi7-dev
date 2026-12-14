@@ -306,8 +306,8 @@ export function DashboardPage() {
                   <h2 id="requests-title">Pengajuan izin/sakit</h2>
                   <p className="muted">Pengajuan yang menunggu keputusan admin/TU.</p>
                 </div>
-                {pendingRequestsQuery.data ? (
-                  <span className={`count-chip ${pendingRequestsQuery.data.total > 0 ? "count-chip-active" : ""}`}>
+                {pendingRequestsQuery.data && pendingRequestsQuery.data.total > 0 ? (
+                  <span className="count-chip count-chip-active">
                     {pendingRequestsQuery.data.total}
                   </span>
                 ) : null}

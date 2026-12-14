@@ -50,11 +50,11 @@ export function LoginPage() {
   return (
     <main className="auth-page">
       <section className="auth-card">
-        <div className="brand-lockup"><div className="brand-mark"><img src="/icon-presisi7.png" alt="Presisi7" /></div><div><strong>Presisi7</strong><span>Student Attendance System</span></div></div>
+        <div className="brand-lockup"><div className="brand-mark"><img src="/icon-presisi7.png" alt="Presisi7" /></div><div><strong>Presisi7</strong><span>Sistem Presensi Siswa</span></div></div>
         <div className="auth-heading"><p className="eyebrow">SELAMAT DATANG</p><h1>Masuk ke akun Anda</h1><p className="muted">Gunakan email untuk akun master, atau NIS untuk akun siswa.</p></div>
         <form onSubmit={(event) => void onSubmit(event)} className="form-stack">
           <label className="field-label" htmlFor="identity">Email atau NIS</label>
-          <input id="identity" autoComplete="username" placeholder="Email master atau NIS siswa" {...register("identity")} aria-invalid={Boolean(errors.identity)} />
+          <input id="identity" autoComplete="username" autoFocus placeholder="Email master atau NIS siswa" {...register("identity")} aria-invalid={Boolean(errors.identity)} />
           {errors.identity && <span className="field-error">{errors.identity.message}</span>}
           <label className="field-label" htmlFor="password">Kata sandi</label>
           <input id="password" type="password" autoComplete="current-password" placeholder="Masukkan kata sandi" {...register("password")} aria-invalid={Boolean(errors.password)} />
@@ -62,7 +62,7 @@ export function LoginPage() {
           {serverError && <p className="alert-error" role="alert">{serverError}</p>}
           <button className="button-primary" type="submit" disabled={isSubmitting}>{isSubmitting ? "Memverifikasi..." : "Masuk"} <ArrowRight size={17} /></button>
         </form>
-        <div className="auth-security"><ShieldCheck size={17} /><span>Akses dilindungi autentikasi Supabase.</span></div>
+        <div className="auth-security"><ShieldCheck size={17} /><span>Akses dilindungi autentikasi terenkripsi.</span></div>
         <p className="auth-footnote">Mengalami kendala akses? Hubungi administrator sekolah.</p>
       </section>
       <div className="auth-side"><div className="side-orb orb-one" /><div className="side-orb orb-two" /><div className="side-content"><span className="side-kicker">PRESISI DALAM SETIAP KEHADIRAN</span><h2>Data kehadiran yang akurat. Operasional sekolah yang lebih terarah.</h2><p>Satu sistem terintegrasi untuk pencatatan, pemantauan, dan pelaporan kehadiran siswa.</p><div className="side-footer"><span className="side-dot" /> Sistem Informasi Kehadiran Siswa</div></div></div>

@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   CalendarDays,
   CheckCircle2,
-  Download,
   FileSpreadsheet,
   FileText,
   Search,
@@ -284,24 +283,6 @@ export function DailyReport({ classes, role }: Props) {
                 <p className="muted">
                   {rows.length} siswa pada {formatLongDate(date)}.
                 </p>
-              </div>
-              <div className="report-export-actions">
-                <button
-                  type="button"
-                  className="button-quiet button-compact"
-                  onClick={() => void handleExport()}
-                  disabled={isExporting || isExportingPdf || rows.length === 0}
-                >
-                  <Download size={14} aria-hidden="true" /> .xlsx
-                </button>
-                <button
-                  type="button"
-                  className="button-quiet button-compact"
-                  onClick={() => void handleExportPdf()}
-                  disabled={isExporting || isExportingPdf || rows.length === 0}
-                >
-                  <Download size={14} aria-hidden="true" /> PDF
-                </button>
               </div>
             </div>
 
