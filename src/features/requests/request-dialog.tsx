@@ -112,7 +112,6 @@ export function RequestDialog({ open, onClose, onSaved, studentMode, fixedStuden
   const isHalfDay = dayPart !== "full_day";
   const singleDay = requestType === "izin" || isHalfDay;
   const lateCutoff = settingsQuery.data?.late_arrival_request_cutoff.slice(0, 5) ?? "09:00";
-  const earlyLeadMinutes = settingsQuery.data?.early_leave_lead_minutes ?? 30;
   const lateClosed = startDate === todayJakarta() && nowTime > lateCutoff;
 
   useEffect(() => {
@@ -299,7 +298,7 @@ export function RequestDialog({ open, onClose, onSaved, studentMode, fixedStuden
             <span className="field-hint">
               {dayPart === "late_arrival"
                 ? `Pengajuan hanya bisa dikirim sampai pukul ${lateCutoff} WIB. Scan masuk tetap diterima sampai jam ini dan siswa tetap tercatat terlambat di laporan.`
-                : `Kirim minimal ${earlyLeadMinutes} menit sebelum jam pulang jadwal. Scan pulang diterima mulai jam ini.`}{" "}
+                : "Scan pulang diterima mulai jam ini."}{" "}
               Berlaku untuk satu tanggal dan tidak mengubah kehadiran yang sudah tercatat hadir.
             </span>
           </div>

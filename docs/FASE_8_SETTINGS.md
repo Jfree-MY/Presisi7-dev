@@ -43,7 +43,8 @@ Status per 14 Desember 2026. Halaman `/pengaturan` menjadi jalur resmi untuk men
 ## Backend
 
 - Migrasi `0050_school_branding.sql` menambahkan kolom `school_address` dan `theme_color`, memperluas constraint jenjang, memberi grant baca kolom branding untuk `anon`, dan membuat `rpc_save_school_settings`.
-- Migrasi `0062_request_cutoff_late_status.sql` menambahkan `late_arrival_request_cutoff` (default 09:00) dan `early_leave_lead_minutes` (default 30) ke Kebijakan kehadiran, beserta validasi di RPC simpan dan RPC pengajuan.
+- Migrasi `0062_request_cutoff_late_status.sql` menambahkan `late_arrival_request_cutoff` (default 09:00) ke Kebijakan kehadiran, beserta validasi di RPC simpan dan RPC pengajuan.
+- Migrasi `0065_remove_early_leave_lead.sql` menghapus `early_leave_lead_minutes` sehingga pengajuan pulang lebih awal tidak dibatasi menit sebelum jam pulang.
 - Migrasi `0051_branding_anon_id_grant.sql` menambahkan grant kolom `id` agar filter `?id=eq.1` dari PostgREST tidak ditolak.
 - RPC lama `rpc_update_school_settings` dipertahankan agar build yang belum diperbarui tetap berjalan; dapat dihapus setelah seluruh klien memakai RPC baru.
 - Validasi dilakukan di server: nama, jenjang, alamat, URL logo (`http`/`https`), format warna hex, formula, cutoff, dan boolean kebijakan.

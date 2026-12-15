@@ -114,8 +114,7 @@ values (
 update public.school_settings
 set require_checkout_scan = true,
     default_alpa_cutoff_time = '08:30',
-    late_arrival_request_cutoff = '23:59',
-    early_leave_lead_minutes = 30
+    late_arrival_request_cutoff = '23:59'
 where id = 1;
 
 -- ---------------------------------------------------------------------------

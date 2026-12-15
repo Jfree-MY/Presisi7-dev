@@ -28,10 +28,9 @@ Saat disetujui:
 
 ## Batas waktu pengajuan
 
-Menu **Pengaturan → Kebijakan kehadiran** memiliki dua batas baru:
+Menu **Pengaturan → Kebijakan kehadiran** memiliki pengaturan **Batas pengajuan datang terlambat** (default 09:00). Pengajuan `late_arrival` hanya dapat dikirim sampai jam ini pada tanggal yang diajukan. Setelah lewat, pilihan ditutup dan server menolak pengajuan.
 
-- **Batas pengajuan datang terlambat** (default 09:00). Pengajuan `late_arrival` hanya dapat dikirim sampai jam ini pada tanggal yang diajukan. Setelah lewat, pilihan ditutup dan server menolak pengajuan.
-- **Batas pengajuan pulang lebih awal** (default 30 menit). Pengajuan `early_leave` harus dikirim minimal sekian menit sebelum jam pulang jadwal kelas dan tidak dapat dibuat untuk tanggal lampau.
+Pengajuan `early_leave` tidak memiliki batas menit sebelum jam pulang dan tetap dapat dikirim selama jam pulang yang diminta masih valid terhadap jadwal kelas.
 
 ## Dampak ke scanner
 
@@ -55,6 +54,10 @@ Migration `0061_request_half_day.sql`:
 Migration `0062_request_cutoff_late_status.sql` menambah kolom `late_arrival_request_cutoff` dan `early_leave_lead_minutes`, validasi batas pada RPC submit, status `terlambat` pada persetujuan dan scan, serta notifikasi yang menyebut lingkup setengah hari.
 
 Migration `0063_late_arrival_without_scan.sql` melonggarkan constraint `attendance_status_time_consistency` agar `terlambat` boleh tanpa waktu check-in, memperbaiki persetujuan agar tidak menimpa check-in yang sudah ada, dan mewajibkan check-in sebelum check-out.
+
+Migration `0064_request_notification_scope.sql` mengembalikan penerima `kepala_sekolah` pada notifikasi pengajuan.
+
+Migration `0065_remove_early_leave_lead.sql` menghapus `early_leave_lead_minutes` beserta validasinya, sehingga pengajuan pulang lebih awal kembali fleksibel. Batas pengajuan datang terlambat tetap berlaku.
 
 ## Tampilan
 

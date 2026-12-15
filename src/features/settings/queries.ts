@@ -10,7 +10,6 @@ export type SchoolSettings = {
   theme_color: string;
   default_alpa_cutoff_time: string;
   late_arrival_request_cutoff: string;
-  early_leave_lead_minutes: number;
   require_checkout_scan: boolean;
   allow_student_leave_request: boolean;
   attendance_formula: string;
@@ -26,7 +25,7 @@ export function useSchoolSettings(enabled: boolean) {
       const { data, error } = await getSupabase()
         .from("school_settings")
         .select(
-          "id,school_name,school_level,school_address,logo_url,theme_color,default_alpa_cutoff_time,late_arrival_request_cutoff,early_leave_lead_minutes,require_checkout_scan,allow_student_leave_request,attendance_formula,policy_version,updated_at",
+          "id,school_name,school_level,school_address,logo_url,theme_color,default_alpa_cutoff_time,late_arrival_request_cutoff,require_checkout_scan,allow_student_leave_request,attendance_formula,policy_version,updated_at",
         )
         .eq("id", 1)
         .single();
