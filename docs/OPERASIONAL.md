@@ -144,6 +144,7 @@ Halaman **Pengaturan** hanya untuk Admin. Di sini Admin dapat mengubah:
 - Nama dan jenjang sekolah
 - Formula tingkat kehadiran
 - Jam cutoff alpa cadangan (dipakai hanya bila scan pulang tidak diwajibkan atau jadwal tidak punya jam pulang)
+- Batas pengajuan datang terlambat (default 09:00) dan batas pengajuan pulang lebih awal (default 30 menit sebelum jam pulang)
 - Kewajiban scan pulang
 - Izin pengajuan mandiri siswa
 

@@ -675,7 +675,9 @@ export type Database = {
           allow_student_leave_request: boolean
           attendance_formula: string
           default_alpa_cutoff_time: string
+          early_leave_lead_minutes: number
           id: number
+          late_arrival_request_cutoff: string
           logo_url: string | null
           policy_version: number
           require_checkout_scan: boolean
@@ -690,7 +692,9 @@ export type Database = {
           allow_student_leave_request?: boolean
           attendance_formula?: string
           default_alpa_cutoff_time?: string
+          early_leave_lead_minutes?: number
           id?: number
+          late_arrival_request_cutoff?: string
           logo_url?: string | null
           policy_version?: number
           require_checkout_scan?: boolean
@@ -704,7 +708,9 @@ export type Database = {
           allow_student_leave_request?: boolean
           attendance_formula?: string
           default_alpa_cutoff_time?: string
+          early_leave_lead_minutes?: number
           id?: number
+          late_arrival_request_cutoff?: string
           logo_url?: string | null
           policy_version?: number
           require_checkout_scan?: boolean
@@ -1269,7 +1275,9 @@ export type Database = {
           p_allow_student_leave_request: boolean
           p_attendance_formula: string
           p_default_alpa_cutoff_time: string
+          p_early_leave_lead_minutes?: number
           p_idempotency_key?: string
+          p_late_arrival_request_cutoff?: string
           p_logo_url: string
           p_require_checkout_scan: boolean
           p_school_address: string

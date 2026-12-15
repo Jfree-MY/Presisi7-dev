@@ -136,7 +136,7 @@ export function ReviewDialog({ open, request, decision, onClose, onSaved }: Prop
           ? "Pengajuan akan diteruskan ke TU/Admin untuk keputusan akhir. Verifikasi tidak mengubah catatan kehadiran."
           : decision === "approved"
             ? request?.day_part === "late_arrival"
-              ? "Izin datang terlambat disetujui. Siswa tetap scan saat datang; alpa yang sudah tercatat diubah menjadi izin sampai scan mencatat hadir."
+              ? "Izin datang terlambat disetujui. Tanggal tersebut langsung tercatat terlambat, dan scan saat datang tetap diterima sampai jam yang disetujui."
               : request?.day_part === "early_leave"
                 ? "Izin pulang lebih awal disetujui. Scan pulang diterima mulai jam yang disetujui dan status hadir tidak diubah."
                 : "Tanggal yang disetujui akan dicatat sebagai izin atau sakit. Kehadiran hadir dapat ditimpa bila pengajuan dibuat pada jam sekolah pada tanggal yang sama."

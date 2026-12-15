@@ -68,6 +68,8 @@ export function SettingsPage() {
   const [logoError, setLogoError] = useState<string | null>(null);
   const [themeColor, setThemeColor] = useState(FALLBACK_BRANDING.theme_color);
   const [cutoff, setCutoff] = useState("08:30");
+  const [lateCutoff, setLateCutoff] = useState("09:00");
+  const [earlyLead, setEarlyLead] = useState("30");
   const [formula, setFormula] = useState("hadir_plus_terlambat");
   const [requireCheckout, setRequireCheckout] = useState(true);
   const [allowStudentRequest, setAllowStudentRequest] = useState(true);
@@ -83,6 +85,8 @@ export function SettingsPage() {
     setLogoUrl(settings.logo_url);
     setThemeColor(normalizeHex(settings.theme_color) ?? FALLBACK_BRANDING.theme_color);
     setCutoff(settings.default_alpa_cutoff_time.slice(0, 5));
+    setLateCutoff(settings.late_arrival_request_cutoff.slice(0, 5));
+    setEarlyLead(String(settings.early_leave_lead_minutes));
     setFormula(settings.attendance_formula);
     setRequireCheckout(settings.require_checkout_scan);
     setAllowStudentRequest(settings.allow_student_leave_request);
@@ -132,6 +136,8 @@ export function SettingsPage() {
         p_require_checkout_scan: requireCheckout,
         p_allow_student_leave_request: allowStudentRequest,
         p_attendance_formula: formula,
+        p_late_arrival_request_cutoff: lateCutoff,
+        p_early_leave_lead_minutes: Number(earlyLead),
         p_idempotency_key: newUuid(),
       });
       if (rpcError) throw rpcError;
@@ -196,6 +202,15 @@ export function SettingsPage() {
     }
     if (!cutoff) {
       setError("Jam cutoff alpa wajib diisi.");
+      return;
+    }
+    if (!lateCutoff) {
+      setError("Batas pengajuan datang terlambat wajib diisi.");
+      return;
+    }
+    const lead = Number(earlyLead);
+    if (!Number.isInteger(lead) || lead < 0 || lead > 240) {
+      setError("Batas pengajuan pulang lebih awal harus 0-240 menit.");
       return;
     }
     saveMutation.mutate();
@@ -510,6 +525,39 @@ export function SettingsPage() {
               <span className="field-hint">
                 Dipakai hanya jika scan pulang tidak diwajibkan atau jadwal tidak punya jam pulang.
                 Jika scan pulang aktif, job alpa mengikuti batas pulang jadwal.
+              </span>
+            </div>
+
+            <div className="form-field">
+              <label className="field-label" htmlFor="settings-late-cutoff">Batas pengajuan datang terlambat</label>
+              <input
+                id="settings-late-cutoff"
+                type="time"
+                value={lateCutoff}
+                onChange={(event) => setLateCutoff(event.target.value)}
+                disabled={saveMutation.isPending}
+              />
+              <span className="field-hint">
+                Siswa hanya dapat mengajukan datang terlambat sampai jam ini pada tanggal yang
+                diajukan. Setelah lewat, tombol pengajuan ditutup.
+              </span>
+            </div>
+
+            <div className="form-field">
+              <label className="field-label" htmlFor="settings-early-lead">Batas pengajuan pulang lebih awal</label>
+              <input
+                id="settings-early-lead"
+                type="number"
+                min={0}
+                max={240}
+                step={5}
+                value={earlyLead}
+                onChange={(event) => setEarlyLead(event.target.value)}
+                disabled={saveMutation.isPending}
+              />
+              <span className="field-hint">
+                Isi dalam menit (0-240). Pengajuan pulang lebih awal harus dikirim minimal sekian
+                menit sebelum jam pulang jadwal kelas.
               </span>
             </div>
 

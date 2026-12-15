@@ -113,7 +113,43 @@ values (
 
 update public.school_settings
 set require_checkout_scan = true,
-    default_alpa_cutoff_time = '08:30'
+    default_alpa_cutoff_time = '08:30',
+    late_arrival_request_cutoff = '23:59',
+    early_leave_lead_minutes = 30
+where id = 1;
+
+-- ---------------------------------------------------------------------------
+-- Batas jam pengajuan datang terlambat.
+-- ---------------------------------------------------------------------------
+update public.school_settings
+set late_arrival_request_cutoff = '00:00'
+where id = 1;
+
+set local role authenticated;
+
+do $cutoff$
+declare
+  v_admin uuid := 'a7000001-1111-4111-8111-111111111111';
+  v_alpa uuid := 'c7c7c7c7-2222-4222-8222-222222222222';
+  v_today date := (clock_timestamp() at time zone 'Asia/Jakarta')::date;
+  v_res jsonb;
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+
+  v_res := public.rpc_submit_attendance_request(
+    v_alpa, 'izin', v_today, v_today, 'Lewat batas pengajuan', null,
+    gen_random_uuid(), 'late_arrival', '23:58'
+  );
+  if v_res->>'code' <> 'VALIDATION_ERROR' or v_res->>'message' not ilike '%sampai pukul 00:00%' then
+    raise exception 'Pengajuan setelah batas harus ditolak: %', v_res;
+  end if;
+end;
+$cutoff$;
+
+reset role;
+
+update public.school_settings
+set late_arrival_request_cutoff = '23:59'
 where id = 1;
 
 -- ---------------------------------------------------------------------------
@@ -251,39 +287,44 @@ begin
 
   perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
 
-  -- Alpa yang sudah tercatat berubah menjadi izin.
+  -- Alpa yang sudah tercatat berubah menjadi terlambat.
   v_res := public.rpc_review_attendance_request(v_request, 'approved', 'Setuju', gen_random_uuid());
   if v_res->>'code' <> 'REQUEST_APPROVED' then
     raise exception 'Persetujuan datang terlambat gagal: %', v_res;
   end if;
   if (v_res->'data'->>'applied_count')::integer <> 1 then
-    raise exception 'Alpa harus dikonversi menjadi izin: %', v_res;
+    raise exception 'Alpa harus dikonversi menjadi terlambat: %', v_res;
   end if;
 
   select a.status, a.notes into v_status, v_notes
   from public.attendance a
   where a.student_id = v_alpa and a.attendance_date = v_today;
 
-  if v_status <> 'izin' then
-    raise exception 'Status alpa harus menjadi izin, dapat %', v_status;
+  if v_status <> 'terlambat' then
+    raise exception 'Status alpa harus menjadi terlambat, dapat %', v_status;
   end if;
   if v_notes not ilike '%datang terlambat%23:58%' then
     raise exception 'Catatan izin datang terlambat tidak ada: %', v_notes;
   end if;
 
-  -- Persetujuan setengah hari tanpa catatan tidak membuat baris kehadiran.
+  -- Persetujuan setengah hari tetap membuat baris terlambat tanpa scan.
   v_res := public.rpc_review_attendance_request(v_second, 'approved', null, gen_random_uuid());
   if v_res->>'code' <> 'REQUEST_APPROVED' then
     raise exception 'Persetujuan pengajuan kedua gagal: %', v_res;
   end if;
-  if exists (
-    select 1 from public.attendance
-    where student_id = v_none and attendance_date = v_today
-  ) then
-    raise exception 'Setengah hari tidak boleh membuat baris kehadiran sebelum scan';
+
+  select a.status, a.notes into v_status, v_notes
+  from public.attendance a
+  where a.student_id = v_none and a.attendance_date = v_today;
+
+  if v_status <> 'terlambat' then
+    raise exception 'Setengah hari tanpa scan harus tercatat terlambat, dapat %', v_status;
   end if;
-  if (v_res->'data'->>'pending_count')::integer <> 1 then
-    raise exception 'Tanggal setengah hari harus menunggu scan: %', v_res;
+  if v_notes not ilike '%datang terlambat%23:58%' then
+    raise exception 'Catatan setengah hari tanpa scan tidak ada: %', v_notes;
+  end if;
+  if (v_res->'data'->>'applied_count')::integer <> 1 then
+    raise exception 'Setengah hari harus langsung tercatat: %', v_res;
   end if;
 
   -- Persetujuan pulang lebih awal menambah keterangan tanpa mengubah status.
@@ -318,7 +359,7 @@ begin
     raise exception 'Daftar pengajuan tidak memuat day_part: %', v_rows;
   end if;
 
-  -- Scan masuk setelah izin datang terlambat menaikkan izin menjadi hadir.
+  -- Scan masuk setelah izin datang terlambat tetap tercatat terlambat.
   v_res := public.rpc_issue_qr_token(v_alpa, gen_random_uuid());
   if not coalesce((v_res->>'success')::boolean, false) then
     raise exception 'Penerbitan token gagal: %', v_res;
@@ -329,18 +370,18 @@ begin
   if not coalesce((v_res->>'success')::boolean, false) then
     raise exception 'Scan setelah izin datang terlambat gagal: %', v_res;
   end if;
-  if v_res->'data'->>'status' <> 'hadir' or v_res->'data'->>'event_type' <> 'check_in' then
-    raise exception 'Scan setelah izin harus tercatat hadir: %', v_res;
+  if v_res->'data'->>'status' <> 'terlambat' or v_res->'data'->>'event_type' <> 'check_in' then
+    raise exception 'Scan setelah izin harus tercatat terlambat: %', v_res;
   end if;
 
   select a.status, a.check_in_at, a.notes into v_status, v_check_in, v_notes
   from public.attendance a
   where a.student_id = v_alpa and a.attendance_date = v_today;
 
-  if v_status <> 'hadir' or v_check_in is null then
-    raise exception 'Izin harus naik menjadi hadir setelah scan: %, %', v_status, v_check_in;
+  if v_status <> 'terlambat' or v_check_in is null then
+    raise exception 'Izin datang terlambat harus tetap terlambat setelah scan: %, %', v_status, v_check_in;
   end if;
-  if v_notes not ilike '%setelah izin datang terlambat%' then
+  if v_notes not ilike '%Check-in dengan izin datang terlambat%23:58%' then
     raise exception 'Catatan scan setelah izin tidak ada: %', v_notes;
   end if;
 
@@ -355,8 +396,8 @@ begin
   if not coalesce((v_res->>'success')::boolean, false) then
     raise exception 'Scan dengan jendela diperpanjang gagal: %', v_res;
   end if;
-  if v_res->'data'->>'status' <> 'hadir' then
-    raise exception 'Datang terlambat dengan izin tidak boleh dihitung terlambat: %', v_res;
+  if v_res->'data'->>'status' <> 'terlambat' then
+    raise exception 'Datang terlambat dengan izin harus tercatat terlambat: %', v_res;
   end if;
 
   -- Scan pulang siswa dengan izin pulang lebih awal diterima sebelum jam pulang.

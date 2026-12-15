@@ -10,6 +10,7 @@ import { getSupabase } from "../../lib/supabase";
 import { unwrapRpc } from "../../lib/rpc";
 import { newUuid } from "../../lib/uuid";
 import { useLeaveStudents } from "./queries";
+import { useSchoolSettings } from "../settings/queries";
 
 const schema = z
   .object({
@@ -70,11 +71,22 @@ function addDays(value: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+function nowJakartaTime(): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Jakarta",
+  }).format(new Date());
+}
+
 export function RequestDialog({ open, onClose, onSaved, studentMode, fixedStudent }: Props) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const isStudent = Boolean(studentMode) || Boolean(fixedStudent);
   const studentsQuery = useLeaveStudents(open && !fixedStudent);
+  const settingsQuery = useSchoolSettings(open);
+  const [nowTime, setNowTime] = useState(nowJakartaTime);
   const [serverError, setServerError] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -99,6 +111,21 @@ export function RequestDialog({ open, onClose, onSaved, studentMode, fixedStuden
   const students = studentsQuery.data ?? [];
   const isHalfDay = dayPart !== "full_day";
   const singleDay = requestType === "izin" || isHalfDay;
+  const lateCutoff = settingsQuery.data?.late_arrival_request_cutoff.slice(0, 5) ?? "09:00";
+  const earlyLeadMinutes = settingsQuery.data?.early_leave_lead_minutes ?? 30;
+  const lateClosed = startDate === todayJakarta() && nowTime > lateCutoff;
+
+  useEffect(() => {
+    if (!open) return;
+    setNowTime(nowJakartaTime());
+    const timer = window.setInterval(() => setNowTime(nowJakartaTime()), 30000);
+    return () => window.clearInterval(timer);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !lateClosed || dayPart !== "late_arrival") return;
+    setValue("day_part", "full_day", { shouldValidate: true });
+  }, [open, lateClosed, dayPart, setValue]);
 
   useEffect(() => {
     if (!open) return;
@@ -186,6 +213,16 @@ export function RequestDialog({ open, onClose, onSaved, studentMode, fixedStuden
         className="form-grid"
         onSubmit={handleSubmit((values) => {
           setServerError(null);
+          if (
+            values.day_part === "late_arrival" &&
+            values.start_date === todayJakarta() &&
+            nowJakartaTime() > lateCutoff
+          ) {
+            setServerError(
+              `Pengajuan datang terlambat sudah ditutup pukul ${lateCutoff} WIB.`,
+            );
+            return;
+          }
           mutation.mutate(
             values.request_type === "izin" || values.day_part !== "full_day"
               ? { ...values, end_date: values.start_date }
@@ -234,9 +271,17 @@ export function RequestDialog({ open, onClose, onSaved, studentMode, fixedStuden
           <label className="field-label" htmlFor="request-day-part">Lingkup waktu</label>
           <select id="request-day-part" {...register("day_part")}>
             <option value="full_day">Sehari penuh</option>
-            <option value="late_arrival">Datang terlambat</option>
+            <option value="late_arrival" disabled={lateClosed}>
+              Datang terlambat{lateClosed ? ` (ditutup pukul ${lateCutoff})` : ""}
+            </option>
             <option value="early_leave">Pulang lebih awal</option>
           </select>
+          {dayPart !== "late_arrival" && settingsQuery.data ? (
+            <span className="field-hint">
+              Pengajuan datang terlambat hanya bisa dikirim sampai pukul {lateCutoff} WIB pada
+              tanggal yang diajukan.
+            </span>
+          ) : null}
         </div>
 
         {isHalfDay ? (
@@ -253,8 +298,8 @@ export function RequestDialog({ open, onClose, onSaved, studentMode, fixedStuden
             {errors.partial_at ? <span className="field-error">{errors.partial_at.message}</span> : null}
             <span className="field-hint">
               {dayPart === "late_arrival"
-                ? "Scan masuk tetap diterima sampai jam ini dan tidak dihitung terlambat."
-                : "Scan pulang diterima mulai jam ini."}{" "}
+                ? `Pengajuan hanya bisa dikirim sampai pukul ${lateCutoff} WIB. Scan masuk tetap diterima sampai jam ini dan siswa tetap tercatat terlambat di laporan.`
+                : `Kirim minimal ${earlyLeadMinutes} menit sebelum jam pulang jadwal. Scan pulang diterima mulai jam ini.`}{" "}
               Berlaku untuk satu tanggal dan tidak mengubah kehadiran yang sudah tercatat hadir.
             </span>
           </div>
