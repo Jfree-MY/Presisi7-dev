@@ -287,6 +287,10 @@ begin
 
   -- Admin approves it; each school day receives izin.
   perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+  v_res := public.rpc_verify_attendance_request(v_request_id, 'Diverifikasi admin', gen_random_uuid());
+  if v_res->>'code' <> 'REQUEST_VERIFIED' then
+    raise exception 'Verification failed: %', v_res;
+  end if;
   v_res := public.rpc_review_attendance_request(v_request_id, 'approved', 'Disetujui admin', gen_random_uuid());
   if not coalesce((v_res->>'success')::boolean, false)
      or (v_res->'data'->>'applied_count')::integer <> 1 then
@@ -309,6 +313,10 @@ begin
   v_request_id := (v_res->'data'->>'request_id')::uuid;
 
   perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+  v_res := public.rpc_verify_attendance_request(v_request_id, 'Diverifikasi admin', gen_random_uuid());
+  if v_res->>'code' <> 'REQUEST_VERIFIED' then
+    raise exception 'Verification failed: %', v_res;
+  end if;
   v_res := public.rpc_review_attendance_request(v_request_id, 'approved', 'Disetujui admin', gen_random_uuid());
   if (v_res->'data'->>'applied_count')::integer <> 0
      or (v_res->'data'->>'skipped_count')::integer <> 1 then

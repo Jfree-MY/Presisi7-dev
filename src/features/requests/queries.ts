@@ -4,6 +4,19 @@ import { unwrapRpc } from "../../lib/rpc";
 
 export type LeaveRequestType = "izin" | "sakit";
 export type LeaveRequestStatus = "pending" | "approved" | "rejected";
+export type LeaveDayPart = "full_day" | "late_arrival" | "early_leave";
+
+export const dayPartLabels: Record<LeaveDayPart, string> = {
+  full_day: "Sehari penuh",
+  late_arrival: "Datang terlambat",
+  early_leave: "Pulang lebih awal",
+};
+
+export function describeDayPart(dayPart: LeaveDayPart, partialAt: string | null): string {
+  if (dayPart === "late_arrival" && partialAt) return `Datang paling lambat ${partialAt}`;
+  if (dayPart === "early_leave" && partialAt) return `Pulang mulai ${partialAt}`;
+  return "Sehari penuh";
+}
 
 export type LeaveRequestRow = {
   request_id: string;
@@ -12,6 +25,8 @@ export type LeaveRequestRow = {
   nis: string;
   class_name: string;
   request_type: LeaveRequestType;
+  day_part: LeaveDayPart;
+  partial_at: string | null;
   start_date: string;
   end_date: string;
   reason: string;

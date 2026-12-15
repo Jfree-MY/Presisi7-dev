@@ -6,6 +6,7 @@ import { getSupabase } from "../../lib/supabase";
 import { unwrapRpc } from "../../lib/rpc";
 import { newUuid } from "../../lib/uuid";
 import type { LeaveRequestRow } from "./queries";
+import { describeDayPart } from "./queries";
 
 export type ReviewDecision = "approved" | "rejected" | "verified";
 
@@ -82,7 +83,7 @@ export function ReviewDialog({ open, request, decision, onClose, onSaved }: Prop
             p_idempotency_key: newUuid(),
           });
       if (error) throw error;
-      return unwrapRpc<{ applied_count?: number; skipped_count?: number }>(data);
+      return unwrapRpc<{ applied_count?: number; skipped_count?: number; pending_count?: number }>(data);
     },
     onSuccess: async (result) => {
       await Promise.all([
@@ -98,8 +99,15 @@ export function ReviewDialog({ open, request, decision, onClose, onSaved }: Prop
         queryClient.invalidateQueries({ queryKey: ["portal-today"] }),
       ]);
       if (decision === "approved") {
-        const skipped = (result.skipped_count ?? 0) > 0 ? `, ${result.skipped_count} tanggal dilewati` : "";
-        onSaved(`${result.applied_count ?? 0} tanggal kehadiran diperbarui${skipped}.`);
+        if (request && request.day_part !== "full_day") {
+          const pending = (result.pending_count ?? 0) > 0
+            ? " Siswa tetap discan sesuai jam yang disetujui."
+            : "";
+          onSaved(`Pengajuan setengah hari disetujui.${pending}`);
+        } else {
+          const skipped = (result.skipped_count ?? 0) > 0 ? `, ${result.skipped_count} tanggal dilewati` : "";
+          onSaved(`${result.applied_count ?? 0} tanggal kehadiran diperbarui${skipped}.`);
+        }
       } else if (decision === "verified") {
         onSaved("Pengajuan diverifikasi dan diteruskan ke TU/Admin.");
       } else {
@@ -127,7 +135,11 @@ export function ReviewDialog({ open, request, decision, onClose, onSaved }: Prop
         decision === "verified"
           ? "Pengajuan akan diteruskan ke TU/Admin untuk keputusan akhir. Verifikasi tidak mengubah catatan kehadiran."
           : decision === "approved"
-            ? "Tanggal yang disetujui akan dicatat sebagai izin atau sakit. Kehadiran hadir dapat ditimpa bila pengajuan dibuat pada jam sekolah pada tanggal yang sama."
+            ? request?.day_part === "late_arrival"
+              ? "Izin datang terlambat disetujui. Siswa tetap scan saat datang; alpa yang sudah tercatat diubah menjadi izin sampai scan mencatat hadir."
+              : request?.day_part === "early_leave"
+                ? "Izin pulang lebih awal disetujui. Scan pulang diterima mulai jam yang disetujui dan status hadir tidak diubah."
+                : "Tanggal yang disetujui akan dicatat sebagai izin atau sakit. Kehadiran hadir dapat ditimpa bila pengajuan dibuat pada jam sekolah pada tanggal yang sama."
             : "Pengajuan ditolak tanpa mengubah catatan kehadiran."
       }
     >
@@ -147,6 +159,9 @@ export function ReviewDialog({ open, request, decision, onClose, onSaved }: Prop
               <dd>
                 {formatDate(request.start_date)}
                 {request.end_date !== request.start_date ? ` – ${formatDate(request.end_date)}` : ""}
+                {request.day_part !== "full_day" ? (
+                  <span className="review-scope">{describeDayPart(request.day_part, request.partial_at)}</span>
+                ) : null}
               </dd>
             </div>
             <div>

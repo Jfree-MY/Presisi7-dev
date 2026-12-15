@@ -11,7 +11,7 @@ import {
   Plus,
   XCircle,
 } from "lucide-react";
-import { useLeaveRequests, type LeaveRequestStatus, type LeaveRequestType } from "../requests/queries";
+import { useLeaveRequests, describeDayPart, type LeaveRequestStatus, type LeaveRequestType } from "../requests/queries";
 import { RequestDialog } from "../requests/request-dialog";
 import { useSchoolFormula } from "../../lib/school-settings";
 import {
@@ -422,6 +422,11 @@ export function PortalPage() {
                           {request.end_date !== request.start_date ? ` - ${formatShortDate(request.end_date)}` : ""}
                         </strong>
                         <span className="muted">{request.reason}</span>
+                        {request.day_part !== "full_day" ? (
+                          <span className="muted portal-request-scope">
+                            {describeDayPart(request.day_part, request.partial_at)}
+                          </span>
+                        ) : null}
                       </div>
                       <span className={`req-status ${meta.className}`}>
                         <StatusIcon size={13} aria-hidden="true" /> {meta.label}

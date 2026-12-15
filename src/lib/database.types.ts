@@ -211,8 +211,10 @@ export type Database = {
         Row: {
           attachment_path: string | null
           created_at: string
+          day_part: Database["public"]["Enums"]["request_day_part"]
           end_date: string
           id: string
+          partial_at: string | null
           reason: string
           request_type: Database["public"]["Enums"]["request_type"]
           review_notes: string | null
@@ -223,13 +225,18 @@ export type Database = {
           student_id: string
           submitted_by: string
           updated_at: string
+          verification_notes: string | null
+          verified_at: string | null
+          verified_by: string | null
         }
         ComputedFields: never
         Insert: {
           attachment_path?: string | null
           created_at?: string
+          day_part?: Database["public"]["Enums"]["request_day_part"]
           end_date: string
           id?: string
+          partial_at?: string | null
           reason: string
           request_type: Database["public"]["Enums"]["request_type"]
           review_notes?: string | null
@@ -240,12 +247,17 @@ export type Database = {
           student_id: string
           submitted_by: string
           updated_at?: string
+          verification_notes?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
         }
         Update: {
           attachment_path?: string | null
           created_at?: string
+          day_part?: Database["public"]["Enums"]["request_day_part"]
           end_date?: string
           id?: string
+          partial_at?: string | null
           reason?: string
           request_type?: Database["public"]["Enums"]["request_type"]
           review_notes?: string | null
@@ -256,6 +268,9 @@ export type Database = {
           student_id?: string
           submitted_by?: string
           updated_at?: string
+          verification_notes?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
         }
         Relationships: [
           {
@@ -1220,8 +1235,10 @@ export type Database = {
       rpc_submit_attendance_request: {
         Args: {
           p_attachment_path?: string
+          p_day_part?: Database["public"]["Enums"]["request_day_part"]
           p_end_date: string
           p_idempotency_key?: string
+          p_partial_at?: string
           p_reason: string
           p_request_type: string
           p_start_date: string
@@ -1314,6 +1331,7 @@ export type Database = {
       calendar_day_type: "holiday" | "no_school" | "special_schedule"
       request_status: "pending" | "approved" | "rejected"
       request_type: "izin" | "sakit"
+      request_day_part: "full_day" | "late_arrival" | "early_leave"
     }
     CompositeTypes: {
       [_ in never]: never

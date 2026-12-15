@@ -83,12 +83,24 @@ Migrasi yang sudah diterapkan pada **Presisi7-dev**:
 - `0047_scheduler_health_cleanup.sql`
 - `0048_alpa_after_checkout.sql`
 - `0049_alpa_skip_without_schedule.sql`
+- `0050_school_branding.sql`
+- `0051_branding_anon_id_grant.sql`
+- `0052_class_delete_cascade.sql`
+- `0053_backup_restore_reset.sql`
+- `0054_backup_accounts.sql`
+- `0055_qr_reprint_bulk.sql`
+- `0056_fix_qr_scan_token_id.sql`
+- `0057_request_verification_flow.sql`
+- `0058_request_attachment_homeroom.sql`
+- `0059_academic_year_wizard.sql`
+- `0060_academic_year_existing_target.sql`
+- `0061_request_half_day.sql`
 
 `supabase db reset` harus dijalankan pada database development kosong. Jangan menjalankan reset pada production. Migration yang telah diterapkan di production tidak boleh diedit; buat migration baru.
 
 ## Status implementasi
 
-**Selesai dan terverifikasi:** struktur Vite/React, strict TypeScript, Supabase client bertipe, auth session provider, route guards, AppShell dengan navigasi mobile, dashboard, Data Master (tahun ajaran, wali kelas, kelas, siswa), wizard tahun ajaran baru dan kenaikan kelas, edit/pindah kelas siswa, jadwal, kalender, kartu QR dan cetak PDF, cetak ulang kartu QR tanpa menerbitkan token baru, aksi massal terbitkan/cetak/cabut kartu QR, ekspor status QR ke CSV, pengelolaan perangkat dengan pairing, scanner kamera dan input token, akun wali kelas dan siswa lewat Edge Function, impor `.xlsx`, filter dan pagination, hapus kelas/wali/siswa massal, portal siswa, pengajuan izin/sakit dengan verifikasi wali kelas lalu keputusan TU/Admin, filter admin, audit log, pengaturan sekolah beraudit, hapus kelas beserta data turunannya dengan pratinjau dampak, backup data aplikasi ke ZIP dan pemulihan dari ZIP, reset data dengan akun admin dipertahankan, presensi manual/koreksi, ekspor laporan harian/bulanan/rentang ke Excel dan PDF, notifikasi in-app realtime, kebijakan password (hanya batas 8-72 karakter), kewajiban ganti password sementara saat login pertama, scheduler alpa harian via Supabase pg_cron, audit aksesibilitas WCAG A/AA (halaman, dialog, dan scanner), scanner webcam dengan pemilih/penukar kamera depan-belakang, mode layar penuh untuk monitor eksternal/TV, scan pause-resume dan RPC langsung yang lebih responsif, durasi proses dan umpan balik suara scanner, wake lock dan mode scan tersimpan, dukungan scanner QR USB HID, kartu kesehatan scheduler alpa dan pembersihan di dashboard, backup database terverifikasi dengan retensi otomatis, security headers dan CSP, pemuatan bundle bertahap per halaman, serta penanganan error dan pemulihan chunk setelah deploy.
+**Selesai dan terverifikasi:** struktur Vite/React, strict TypeScript, Supabase client bertipe, auth session provider, route guards, AppShell dengan navigasi mobile, dashboard, Data Master (tahun ajaran, wali kelas, kelas, siswa), wizard tahun ajaran baru dan kenaikan kelas, edit/pindah kelas siswa, jadwal, kalender, kartu QR dan cetak PDF, cetak ulang kartu QR tanpa menerbitkan token baru, aksi massal terbitkan/cetak/cabut kartu QR, ekspor status QR ke CSV, pengelolaan perangkat dengan pairing, scanner kamera dan input token, akun wali kelas dan siswa lewat Edge Function, impor `.xlsx`, filter dan pagination, hapus kelas/wali/siswa massal, portal siswa, pengajuan izin/sakit dengan verifikasi wali kelas lalu keputusan TU/Admin, izin setengah hari (datang terlambat atau pulang lebih awal) dengan jendela scan yang menyesuaikan, filter admin, audit log, pengaturan sekolah beraudit, hapus kelas beserta data turunannya dengan pratinjau dampak, backup data aplikasi ke ZIP dan pemulihan dari ZIP, reset data dengan akun admin dipertahankan, presensi manual/koreksi, ekspor laporan harian/bulanan/rentang ke Excel dan PDF, notifikasi in-app realtime, kebijakan password (hanya batas 8-72 karakter), kewajiban ganti password sementara saat login pertama, scheduler alpa harian via Supabase pg_cron, audit aksesibilitas WCAG A/AA (halaman, dialog, dan scanner), scanner webcam dengan pemilih/penukar kamera depan-belakang, mode layar penuh untuk monitor eksternal/TV, scan pause-resume dan RPC langsung yang lebih responsif, durasi proses dan umpan balik suara scanner, wake lock dan mode scan tersimpan, dukungan scanner QR USB HID, kartu kesehatan scheduler alpa dan pembersihan di dashboard, backup database terverifikasi dengan retensi otomatis, security headers dan CSP, pemuatan bundle bertahap per halaman, serta penanganan error dan pemulihan chunk setelah deploy.
 
 **Kontrak RPC:** lihat [`docs/FASE_2_RPC_CONTRACT.md`](docs/FASE_2_RPC_CONTRACT.md).
 
@@ -113,6 +125,8 @@ supabase db query --linked --file supabase/tests/database/schedule_smoke.sql
 supabase db query --linked --file supabase/tests/database/calendar_smoke.sql
 supabase db query --linked --file supabase/tests/database/daily_monthly_reports_smoke.sql
 supabase db query --linked --file supabase/tests/database/requests_reports_smoke.sql
+supabase db query --linked --file supabase/tests/database/request_verification_smoke.sql
+supabase db query --linked --file supabase/tests/database/request_half_day_smoke.sql
 supabase db query --linked --file supabase/tests/database/school_settings_smoke.sql
 supabase db query --linked --file supabase/tests/database/notifications_smoke.sql
 supabase db query --linked --file supabase/tests/database/password_change_smoke.sql

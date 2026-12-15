@@ -13,7 +13,7 @@ import {
 import { getSupabase } from "../../lib/supabase";
 import { useAuth } from "../../app/auth-provider";
 import type { AppRole } from "../master-data/queries";
-import { useLeaveRequests, useRequestClasses, type LeaveRequestRow, type LeaveRequestStatus, type LeaveRequestType } from "./queries";
+import { useLeaveRequests, useRequestClasses, describeDayPart, type LeaveRequestRow, type LeaveRequestStatus, type LeaveRequestType } from "./queries";
 import { RequestDialog } from "./request-dialog";
 import { ReviewDialog, type ReviewDecision } from "./review-dialog";
 
@@ -164,7 +164,7 @@ export function RequestsPage() {
           <h1>Izin &amp; sakit</h1>
           <p className="muted">
             {canReview
-              ? "Keputusan akhir setelah pengajuan diverifikasi wali kelas. Persetujuan mengisi catatan kehadiran pada tanggal terkait."
+              ? "Keputusan akhir setelah pengajuan diverifikasi wali kelas. Persetujuan sehari penuh mengisi catatan kehadiran; izin setengah hari memperpanjang jendela scan dan menambah keterangan."
               : role === "wali_kelas"
                 ? "Verifikasi pengajuan kelas binaan Anda, lalu teruskan ke TU/Admin untuk keputusan akhir."
                 : "Pantau status pengajuan izin/sakit Anda beserta tahap verifikasinya."}
@@ -335,6 +335,9 @@ export function RequestsPage() {
                   <div className="request-dates">
                     <strong>{formatDate(row.start_date)}{row.end_date !== row.start_date ? ` – ${formatDate(row.end_date)}` : ""}</strong>
                     <span>{row.reason}</span>
+                    {row.day_part !== "full_day" ? (
+                      <span className="req-scope">{describeDayPart(row.day_part, row.partial_at)}</span>
+                    ) : null}
                   </div>
 
                   <div className="request-meta">

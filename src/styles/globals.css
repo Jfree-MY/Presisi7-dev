@@ -808,6 +808,20 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .req-status-rejected { color: #991B1B; background: #FEF2F2; }
 .request-submitted { color: var(--muted); font-size: 10px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; }
 .request-notes { color: #92400E; font-size: 10px; line-height: 1.4; }
+.request-dates .req-scope {
+  display: inline-block;
+  width: fit-content;
+  margin-top: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--primary-border);
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+  font-size: 10px;
+  font-weight: 700;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
 .request-actions { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
 .request-admin-filters {
   display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px;
@@ -834,6 +848,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .review-summary div:nth-child(4) { grid-column: 1 / -1; }
 .review-summary dt { color: var(--muted); font-size: 10px; font-weight: 800; }
 .review-summary dd { font-size: 12px; margin: 4px 0 0; line-height: 1.5; }
+.review-scope { display: block; margin-top: 4px; font-size: 11px; font-weight: 700; color: var(--primary-ink); }
 
 .reports-page { display: flex; flex-direction: column; gap: 22px; }
 .report-filter-panel { display: flex; flex-direction: column; gap: 14px; }
@@ -1013,6 +1028,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .portal-request-list strong { display: block; font-size: 12px; }
 .portal-request-list .muted { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 11px; margin-top: 3px; }
 .portal-request-list .req-status { flex: none; }
+.portal-request-list .portal-request-scope { display: block; -webkit-line-clamp: unset; margin-top: 4px; font-weight: 700; color: var(--primary-ink); }
 
 .portal-password .panel-head h2, .portal-side .panel-head h2 { display: flex; align-items: center; gap: 7px; }
 .portal-password .button-primary { margin-top: 0; }
