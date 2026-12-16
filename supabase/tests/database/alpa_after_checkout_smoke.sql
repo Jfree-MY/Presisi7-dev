@@ -4,6 +4,21 @@
 
 begin;
 
+-- Homeroom teacher for class A; alpa/bolos must notify this profile.
+insert into auth.users (
+  id, instance_id, aud, role, email, encrypted_password,
+  email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+)
+values (
+  'c9a9a9a9-1111-4111-8111-111111111111',
+  '00000000-0000-0000-0000-000000000000',
+  'authenticated', 'authenticated', 'wali.alpa@presisi7.invalid', '',
+  now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()
+);
+
+insert into public.profiles (id, full_name, role)
+values ('c9a9a9a9-1111-4111-8111-111111111111', 'Wali Kelas Alpa Uji', 'wali_kelas');
+
 -- Fixed Thursday, independent of the real calendar.
 delete from public.school_calendar where calendar_date = date '2026-12-17';
 
@@ -36,7 +51,7 @@ $$;
 
 insert into public.classes (id, academic_year_id, name, grade_level, homeroom_teacher_id)
 values
-  ('b8b8b8b8-1111-4111-8111-111111111111', (select id from p7_test_year), 'X Alpa A', 10, null),
+  ('b8b8b8b8-1111-4111-8111-111111111111', (select id from p7_test_year), 'X Alpa A', 10, 'c9a9a9a9-1111-4111-8111-111111111111'),
   ('b8b8b8b8-2222-4222-8222-222222222222', (select id from p7_test_year), 'X Alpa B', 10, null),
   ('b8b8b8b8-3333-4333-8333-333333333333', (select id from p7_test_year), 'X Alpa C', 10, null),
   ('b8b8b8b8-4444-4444-8444-444444444444', (select id from p7_test_year), 'X Alpa D', 10, null);
@@ -81,7 +96,10 @@ declare
   v_res jsonb;
   v_status text;
   v_count integer;
+  v_notif integer;
   v_basis text;
+  v_checkin timestamptz;
+  v_checkout timestamptz;
 begin
   -- 17:00 is before the 18:00 checkout end: no fixture student may be created.
   v_res := public.rpc_mark_daily_alpa(gen_random_uuid(), timestamptz '2026-12-17 17:00:00+07');
@@ -136,14 +154,51 @@ begin
     raise exception 'Basis cutoff harus check_out_end, dapat %', v_basis;
   end if;
 
-  -- Students who already checked in stay hadir, and class B's 20:00 cutoff is
-  -- not processed yet.
-  select status into v_status from public.attendance
+  -- A checked-in student without a checkout scan becomes bolos. The check-in
+  -- timestamp is preserved and class B's 20:00 cutoff is not processed yet.
+  select status, check_in_at, check_out_at into v_status, v_checkin, v_checkout
+  from public.attendance
   where student_id = 'c8c8c8c8-2222-4222-8222-222222222222'
     and attendance_date = date '2026-12-17';
-  if v_status <> 'hadir' then
-    raise exception 'Siswa yang sudah check-in tidak boleh diubah, dapat %', v_status;
+  if v_status <> 'bolos' then
+    raise exception 'Siswa tanpa scan pulang harus bolos, dapat %', v_status;
   end if;
+  if v_checkin is null or v_checkout is not null then
+    raise exception 'Waktu check-in harus dipertahankan tanpa check-out, dapat % / %', v_checkin, v_checkout;
+  end if;
+
+  select count(*) into v_count from public.attendance_events
+  where student_id = 'c8c8c8c8-2222-4222-8222-222222222222'
+    and event_type = 'auto_bolos'
+    and metadata->>'previous_status' = 'hadir';
+  if v_count <> 1 then
+    raise exception 'Event auto_bolos tidak tercatat: %', v_count;
+  end if;
+
+  -- Alpa and bolos must notify the homeroom teacher of class A.
+  select count(*) into v_notif from public.notifications
+  where recipient_id = 'c9a9a9a9-1111-4111-8111-111111111111'
+    and type in ('attendance.alpa', 'attendance.bolos');
+  if v_notif <> 2 then
+    raise exception 'Notifikasi wali kelas harus 2, dapat %', v_notif;
+  end if;
+  if not exists (
+    select 1 from public.notifications
+    where recipient_id = 'c9a9a9a9-1111-4111-8111-111111111111'
+      and type = 'attendance.alpa'
+      and metadata->>'student_id' = 'c8c8c8c8-1111-4111-8111-111111111111'
+  ) then
+    raise exception 'Notifikasi alpa tidak berisi siswa yang benar';
+  end if;
+  if not exists (
+    select 1 from public.notifications
+    where recipient_id = 'c9a9a9a9-1111-4111-8111-111111111111'
+      and type = 'attendance.bolos'
+      and metadata->>'student_id' = 'c8c8c8c8-2222-4222-8222-222222222222'
+  ) then
+    raise exception 'Notifikasi bolos tidak berisi siswa yang benar';
+  end if;
+
   if exists (
     select 1 from public.attendance
     where student_id = 'c8c8c8c8-3333-4333-8333-333333333333'
@@ -170,6 +225,13 @@ begin
     and event_type = 'auto_alpa';
   if v_count <> 1 then
     raise exception 'Event auto_alpa ganda: %', v_count;
+  end if;
+
+  select count(*) into v_count from public.notifications
+  where recipient_id = 'c9a9a9a9-1111-4111-8111-111111111111'
+    and type in ('attendance.alpa', 'attendance.bolos');
+  if v_count <> 2 then
+    raise exception 'Run ulang tidak boleh menggandakan notifikasi: %', v_count;
   end if;
 
   -- 20:05 passes class B's 20:00 cutoff.

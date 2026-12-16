@@ -43,7 +43,15 @@ Pemicu utama adalah **Supabase pg_cron**, job `presisi7-daily-alpa`, setiap jam 
 select cron.schedule('presisi7-daily-alpa', '5 * * * *', 'select public.rpc_mark_daily_alpa();');
 ```
 
-RPC di dalamnya idempoten per `run_id`, melewati hari libur/tanpa jadwal, dan tidak menimpa kehadiran yang sudah tercatat. Cutoff mengikuti `check_out_end` jadwal efektif kelas bila scan pulang diwajibkan; bila tidak, fallback `max(default_alpa_cutoff_time, check_in_end)`. Kelas yang belum melewati cutoff dilewati, jadi perubahan jam pulang tidak perlu mengubah cron. Enrollment tanpa jadwal efektif dilewati (`no_schedule`), bukan dihitung gagal; run yang seluruhnya tanpa jadwal berstatus `skipped`. Menjalankan berkali-kali aman.
+RPC di dalamnya idempoten per `run_id`, melewati hari libur/tanpa jadwal, dan tidak menimpa catatan izin, sakit, alpa, atau bolos yang sudah ada. Cutoff mengikuti `check_out_end` jadwal efektif kelas bila scan pulang diwajibkan; bila tidak, fallback `max(default_alpa_cutoff_time, check_in_end)`. Kelas yang belum melewati cutoff dilewati, jadi perubahan jam pulang tidak perlu mengubah cron. Enrollment tanpa jadwal efektif dilewati (`no_schedule`), bukan dihitung gagal; run yang seluruhnya tanpa jadwal berstatus `skipped`. Menjalankan berkali-kali aman.
+
+Setelah cutoff:
+
+- Siswa yang sama sekali tidak memiliki catatan kehadiran dibuat **alpa**.
+- Siswa yang sudah check-in tetapi belum check-out diubah menjadi **bolos**; waktu check-in dipertahankan dan event `auto_bolos` dicatat.
+- Perubahan hanya dilakukan bila **scan pulang diwajibkan**. Bila scan pulang tidak diwajibkan, siswa yang sudah check-in tetap hadir/terlambat.
+- Setiap alpa atau bolos baru mengirim notifikasi in-app ke wali kelas kelas tersebut. Detail jumlah ada di `detail.alpa` dan `detail.bolos` pada `job_runs`.
+- Siswa yang sudah menjadi bolos tidak dapat melakukan scan pulang; Admin/Staff TU dapat mengoreksi lewat tab Harian dengan alasan.
 
 - Cek job aktif:
   ```sql
@@ -161,6 +169,7 @@ Setiap penyimpanan menaikkan versi kebijakan dan tercatat di halaman Audit sebag
 
 - Lonceng di topbar tersedia untuk semua role dan menampilkan jumlah belum dibaca.
 - Pengajuan baru memberi tahu Admin, Staff TU, dan wali kelas; hasil review memberi tahu siswa dan wali kelas.
+- Siswa yang tercatat alpa atau bolos memberi tahu wali kelas kelasnya. Notifikasi hanya dibuat untuk catatan baru (10 menit terakhir) agar pemulihan backup tidak membanjiri lonceng.
 - Klik notifikasi membuka halaman terkait dan menandainya sudah dibaca.
 - Notifikasi hanya dapat dibaca pemiliknya; klien tidak dapat menulis langsung ke tabel.
 - Detail teknis dan kriteria verifikasi ada di `docs/FASE_10_NOTIFICATIONS.md`.

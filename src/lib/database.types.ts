@@ -1324,6 +1324,7 @@ export type Database = {
         | "correction"
         | "auto_alpa"
         | "request_approved"
+        | "auto_bolos"
       attendance_source: "qr_scan" | "manual" | "system" | "request"
       attendance_status:
         | "hadir"
@@ -1481,6 +1482,7 @@ export const Constants = {
         "correction",
         "auto_alpa",
         "request_approved",
+        "auto_bolos",
       ],
       attendance_source: ["qr_scan", "manual", "system", "request"],
       attendance_status: [

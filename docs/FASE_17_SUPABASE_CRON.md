@@ -1,6 +1,6 @@
 # Presisi7: Scheduler Alpa di Supabase (pg_cron)
 
-Status per 11 Desember 2026. Pemicu utama alpa harian dipindahkan dari GitHub Actions ke Supabase `pg_cron` agar tidak bergantung pada scheduler GitHub yang bisa tertunda atau terlewat.
+Status per 16 Desember 2026. Pemicu utama alpa harian dipindahkan dari GitHub Actions ke Supabase `pg_cron` agar tidak bergantung pada scheduler GitHub yang bisa tertunda atau terlewat.
 
 ## Cara kerja
 
@@ -13,9 +13,10 @@ Status per 11 Desember 2026. Pemicu utama alpa harian dipindahkan dari GitHub Ac
     'select public.rpc_mark_daily_alpa();'
   );
   ```
-- `rpc_mark_daily_alpa` menulis `presisi7_private.job_runs`, melewati hari libur/tanpa jadwal, dan tidak menimpa presensi yang sudah ada. Enrollment tanpa jadwal efektif dihitung sebagai `skipped` dan `no_schedule`, bukan `failed`; bila seluruh enrollment tidak punya jadwal, status run menjadi `skipped`.
+- `rpc_mark_daily_alpa` menulis `presisi7_private.job_runs`, melewati hari libur/tanpa jadwal, dan tidak menimpa izin/sakit/alpa/bolos yang sudah ada. Enrollment tanpa jadwal efektif dihitung sebagai `skipped` dan `no_schedule`, bukan `failed`; bila seluruh enrollment tidak punya jadwal, status run menjadi `skipped`.
 - Cutoff mengikuti `check_out_end` jadwal efektif per kelas bila `require_checkout_scan = true`. Bila checkout tidak diwajibkan atau jadwal tidak punya jam pulang, dipakai fallback `max(default_alpa_cutoff_time, check_in_end)`. Kelas yang cutoff-nya belum lewat dilewati, sehingga cron tidak perlu diubah saat jam pulang berubah.
-- Siswa yang sudah check-in tetapi tidak check-out tetap `hadir`/`terlambat`; hanya siswa tanpa catatan yang dibuat `alpa`.
+- Siswa tanpa catatan kehadiran dibuat `alpa`. Siswa yang sudah check-in tetapi belum check-out sampai cutoff diubah menjadi `bolos`, dengan waktu check-in dipertahankan dan event `auto_bolos`. Bila checkout tidak diwajibkan, siswa yang sudah check-in tetap `hadir`/`terlambat`.
+- Setiap alpa atau bolos baru mengirim notifikasi in-app ke wali kelas. Detail `alpa` dan `bolos` tersedia di `job_runs.detail`.
 - RPC menerima parameter opsional `p_now` untuk pengujian database; pemanggilan cron tanpa parameter memakai waktu server.
 - Job berjalan sebagai `postgres`, sehingga pengecekan internal RPC (`current_user in ('postgres','supabase_admin')`) terpenuhi tanpa secret HTTP.
 
