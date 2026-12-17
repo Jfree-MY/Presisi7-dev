@@ -30,12 +30,15 @@ type InputRow = {
 };
 
 const MAX_ROWS = 100;
+const CHUNK_SIZE = 20;
+const CHUNK_CONCURRENCY = 3;
 
 export function StudentImportDialog({ open, onClose, onImported }: Props) {
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<InputRow[]>([]);
   const [fileName, setFileName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<{ current: number; total: number } | null>(null);
   const [isRunning, setIsRunning] = useState(false);
 
   useEffect(() => {
@@ -43,6 +46,7 @@ export function StudentImportDialog({ open, onClose, onImported }: Props) {
       setRows([]);
       setFileName("");
       setError(null);
+      setProgress(null);
       setIsRunning(false);
     }
   }, [open]);
@@ -117,30 +121,47 @@ export function StudentImportDialog({ open, onClose, onImported }: Props) {
     if (rows.length === 0) return;
     setError(null);
     setIsRunning(true);
+    setProgress({ current: 0, total: rows.length });
 
     try {
       const chunks: InputRow[][] = [];
-      const chunkSize = 25;
-      for (let index = 0; index < rows.length; index += chunkSize) {
-        chunks.push(rows.slice(index, index + chunkSize));
+      for (let index = 0; index < rows.length; index += CHUNK_SIZE) {
+        chunks.push(rows.slice(index, index + CHUNK_SIZE));
       }
 
-      const responses = await mapWithConcurrency(chunks, 4, (chunk) =>
-        invokeEdgeFunction<CreateAccountsData>("admin-create-student-accounts", {
-          rows: chunk,
-        }),
-      );
+      let finished = 0;
+      const results = await mapWithConcurrency(chunks, CHUNK_CONCURRENCY, async (chunk) => {
+        try {
+          const response = await invokeEdgeFunction<CreateAccountsData>(
+            "admin-create-student-accounts",
+            { rows: chunk },
+          );
+          return {
+            createdCount: response.created_count,
+            failedCount: response.failed_count,
+            failures: response.failed.map((row) => ({ nis: row.nis, reason: row.reason })),
+          };
+        } catch (importError) {
+          const message = importError instanceof Error ? importError.message : "Impor akun siswa gagal.";
+          return {
+            createdCount: 0,
+            failedCount: chunk.length,
+            failures: chunk.map((row) => ({ nis: row.nis, reason: message })),
+          };
+        } finally {
+          finished += chunk.length;
+          setProgress({ current: finished, total: rows.length });
+        }
+      });
 
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["student-accounts"] }),
         queryClient.invalidateQueries({ queryKey: ["students"] }),
       ]);
 
-      const createdCount = responses.reduce((total, item) => total + item.created_count, 0);
-      const failedCount = responses.reduce((total, item) => total + item.failed_count, 0);
-      const failures = responses
-        .flatMap((item) => item.failed)
-        .map((row) => ({ nis: row.nis, reason: row.reason }));
+      const createdCount = results.reduce((total, item) => total + item.createdCount, 0);
+      const failedCount = results.reduce((total, item) => total + item.failedCount, 0);
+      const failures = results.flatMap((item) => item.failures);
 
       if (createdCount === 0) {
         setError(
@@ -157,6 +178,7 @@ export function StudentImportDialog({ open, onClose, onImported }: Props) {
       setError(importError instanceof Error ? importError.message : "Impor akun siswa gagal.");
     } finally {
       setIsRunning(false);
+      setProgress(null);
     }
   };
 
@@ -206,8 +228,10 @@ export function StudentImportDialog({ open, onClose, onImported }: Props) {
           </div>
         ) : null}
 
-        {isRunning ? (
-          <p className="import-progress" role="status">Membuat {rows.length} akun siswa...</p>
+        {progress ? (
+          <p className="import-progress" role="status">
+            Memproses {progress.current} dari {progress.total} akun siswa...
+          </p>
         ) : null}
 
         {error ? <p className="alert-error" role="alert"><AlertTriangle size={15} aria-hidden="true" /> {error}</p> : null}

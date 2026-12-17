@@ -6,10 +6,12 @@ import {
 } from "../_shared/http.ts";
 import { bearerToken, serviceClient } from "../_shared/supabase.ts";
 import { passwordPolicyError } from "../_shared/password.ts";
+import { mapWithConcurrency } from "../_shared/concurrency.ts";
 
 const INTERNAL_AUTH_DOMAIN = "auth.presisi7.invalid";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_ROWS = 100;
+const ROW_CONCURRENCY = 4;
 
 type StudentRow = {
   id: string;
@@ -25,6 +27,13 @@ type InputRow = {
   gender: string;
 };
 
+type PreparedRow = {
+  rowNumber: number;
+  input: InputRow;
+  existing: StudentRow | null;
+  email: string;
+};
+
 type CreatedRow = {
   student_id: string;
   nis: string;
@@ -37,6 +46,10 @@ type FailedRow = {
   nis: string;
   reason: string;
 };
+
+type RowOutcome =
+  | { created: CreatedRow; failed?: undefined }
+  | { created?: undefined; failed: FailedRow };
 
 async function deriveStudentAuthAlias(nis: string): Promise<string> {
   const normalized = nis.trim().toLowerCase();
@@ -119,6 +132,7 @@ Deno.serve(async (req) => {
   const created: CreatedRow[] = [];
   const failed: FailedRow[] = [];
   const seen = new Set<string>();
+  const basicRows: Array<{ rowNumber: number; input: InputRow }> = [];
 
   for (const [index, value] of body.rows.entries()) {
     const row = readRow(value);
@@ -152,16 +166,31 @@ Deno.serve(async (req) => {
       continue;
     }
 
-    const { data: existing, error: studentError } = await admin
+    basicRows.push({ rowNumber, input: row });
+  }
+
+  const existingByNis = new Map<string, StudentRow>();
+  if (basicRows.length > 0) {
+    const nisValues = [...new Set(basicRows.map((item) => item.input.nis))];
+    const { data: existingRows, error: studentError } = await admin
       .from("students")
       .select("id, nis, full_name, user_id")
-      .eq("nis", row.nis)
-      .maybeSingle<StudentRow>();
+      .in("nis", nisValues)
+      .returns<StudentRow[]>();
 
     if (studentError) {
-      failed.push({ row: rowNumber, nis: row.nis, reason: "Gagal memeriksa data siswa." });
-      continue;
+      return transportError("INTERNAL_ERROR", "Gagal memeriksa data siswa.", 500);
     }
+    for (const row of existingRows ?? []) {
+      if (!existingByNis.has(row.nis)) existingByNis.set(row.nis, row);
+    }
+  }
+
+  const ready: PreparedRow[] = [];
+  for (const item of basicRows) {
+    const { rowNumber, input: row } = item;
+    const existing = existingByNis.get(row.nis) ?? null;
+
     if (existing?.user_id) {
       failed.push({ row: rowNumber, nis: row.nis, reason: "Siswa sudah memiliki akun login." });
       continue;
@@ -171,92 +200,124 @@ Deno.serve(async (req) => {
       continue;
     }
 
-    const fullName = existing?.full_name ?? row.full_name;
     const email = await deriveStudentAuthAlias(row.nis);
-
     if (!EMAIL_PATTERN.test(email)) {
       failed.push({ row: rowNumber, nis: row.nis, reason: "Alias login siswa tidak valid." });
       continue;
     }
 
-    const { data: authUser, error: createError } = await admin.auth.admin
-      .createUser({
-        email,
-        password: row.password,
-        email_confirm: true,
-        user_metadata: { full_name: fullName },
-        app_metadata: { presisi7_role: "siswa" },
-      });
-
-    if (createError || !authUser.user) {
-      const message = createError?.message?.toLowerCase() ?? "";
-      failed.push({
-        row: rowNumber,
-        nis: row.nis,
-        reason: message.includes("already") || message.includes("exists")
-          ? "Akun login untuk NIS ini sudah terdaftar."
-          : "Akun login gagal dibuat.",
-      });
-      continue;
-    }
-
-    const userId = authUser.user.id;
-
-    const { error: insertProfileError } = await admin.from("profiles").insert({
-      id: userId,
-      full_name: fullName,
-      role: "siswa",
-      is_active: true,
-      must_change_password: true,
-    });
-
-    if (insertProfileError) {
-      await admin.auth.admin.deleteUser(userId);
-      failed.push({ row: rowNumber, nis: row.nis, reason: "Profil siswa gagal dibuat." });
-      continue;
-    }
-
-    let studentId = existing?.id ?? "";
-
-    if (existing) {
-      const { error: linkError } = await admin
-        .from("students")
-        .update({ user_id: userId })
-        .eq("id", existing.id);
-      if (linkError) {
-        await admin.from("profiles").delete().eq("id", userId);
-        await admin.auth.admin.deleteUser(userId);
-        failed.push({ row: rowNumber, nis: row.nis, reason: "Akun gagal dihubungkan ke data siswa." });
-        continue;
-      }
-    } else {
-      const { data: inserted, error: insertStudentError } = await admin
-        .from("students")
-        .insert({
-          nis: row.nis,
-          full_name: row.full_name,
-          gender: row.gender || null,
-          user_id: userId,
-        })
-        .select("id")
-        .single<{ id: string }>();
-
-      if (insertStudentError || !inserted) {
-        await admin.from("profiles").delete().eq("id", userId);
-        await admin.auth.admin.deleteUser(userId);
-        failed.push({ row: rowNumber, nis: row.nis, reason: "Data siswa gagal disimpan." });
-        continue;
-      }
-      studentId = inserted.id;
-    }
-
-    created.push({
-      student_id: studentId,
-      nis: row.nis,
-      full_name: fullName,
-      user_id: userId,
-    });
+    ready.push({ rowNumber, input: row, existing, email });
   }
+
+  const outcomes = await mapWithConcurrency<PreparedRow, RowOutcome>(
+    ready,
+    ROW_CONCURRENCY,
+    async ({ rowNumber, input: row, existing, email }) => {
+      const fullName = existing?.full_name ?? row.full_name;
+
+      const { data: authUser, error: createError } = await admin.auth.admin
+        .createUser({
+          email,
+          password: row.password,
+          email_confirm: true,
+          user_metadata: { full_name: fullName },
+          app_metadata: { presisi7_role: "siswa" },
+        });
+
+      if (createError || !authUser.user) {
+        const message = createError?.message?.toLowerCase() ?? "";
+        return {
+          failed: {
+            row: rowNumber,
+            nis: row.nis,
+            reason: message.includes("already") || message.includes("exists")
+              ? "Akun login untuk NIS ini sudah terdaftar."
+              : "Akun login gagal dibuat.",
+          },
+        };
+      }
+
+      const userId = authUser.user.id;
+
+      const { error: insertProfileError } = await admin.from("profiles").insert({
+        id: userId,
+        full_name: fullName,
+        role: "siswa",
+        is_active: true,
+        must_change_password: true,
+      });
+
+      if (insertProfileError) {
+        await admin.auth.admin.deleteUser(userId);
+        return {
+          failed: {
+            row: rowNumber,
+            nis: row.nis,
+            reason: "Profil siswa gagal dibuat.",
+          },
+        };
+      }
+
+      let studentId = existing?.id ?? "";
+
+      if (existing) {
+        const { error: linkError } = await admin
+          .from("students")
+          .update({ user_id: userId })
+          .eq("id", existing.id);
+        if (linkError) {
+          await admin.from("profiles").delete().eq("id", userId);
+          await admin.auth.admin.deleteUser(userId);
+          return {
+            failed: {
+              row: rowNumber,
+              nis: row.nis,
+              reason: "Akun gagal dihubungkan ke data siswa.",
+            },
+          };
+        }
+      } else {
+        const { data: inserted, error: insertStudentError } = await admin
+          .from("students")
+          .insert({
+            nis: row.nis,
+            full_name: row.full_name,
+            gender: row.gender || null,
+            user_id: userId,
+          })
+          .select("id")
+          .single<{ id: string }>();
+
+        if (insertStudentError || !inserted) {
+          await admin.from("profiles").delete().eq("id", userId);
+          await admin.auth.admin.deleteUser(userId);
+          return {
+            failed: {
+              row: rowNumber,
+              nis: row.nis,
+              reason: "Data siswa gagal disimpan.",
+            },
+          };
+        }
+        studentId = inserted.id;
+      }
+
+      return {
+        created: {
+          student_id: studentId,
+          nis: row.nis,
+          full_name: fullName,
+          user_id: userId,
+        },
+      };
+    },
+  );
+
+  for (const outcome of outcomes) {
+    if (outcome.created) created.push(outcome.created);
+    if (outcome.failed) failed.push(outcome.failed);
+  }
+  failed.sort((a, b) => a.row - b.row);
 
   const correlationId = crypto.randomUUID();
 

@@ -8,7 +8,7 @@ Panduan untuk menjalankan Presisi7 setelah aplikasi dipakai harian. Semua perint
 | --- | --- | --- |
 | Frontend | Cloudflare Pages `https://presisi7-ejq.pages.dev` | React/Vite statis, env `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` |
 | Database + Auth + Storage | Supabase `Presisi7-dev` (`thqtxjbrnkcbdmddeahy`) | RLS aktif, semua mutasi lewat RPC |
-| Edge Functions | Supabase | `scan-qr`, `admin-create-user`, `admin-create-student-accounts`, `admin-account-actions`, `admin-delete-accounts`, `admin-update-account`, `mark-daily-alpa` |
+| Edge Functions | Supabase | `scan-qr`, `admin-create-user`, `admin-create-master-accounts`, `admin-create-student-accounts`, `admin-account-actions`, `admin-delete-accounts`, `admin-update-account`, `mark-daily-alpa` |
 | Scheduler alpa | Supabase pg_cron `presisi7-daily-alpa` | Tiap jam pukul :05 WIB; GitHub Actions hanya cadangan manual |
 
 Service role key **tidak boleh** masuk frontend. Hanya Edge Function yang memakainya.

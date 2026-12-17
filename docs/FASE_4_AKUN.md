@@ -24,7 +24,8 @@ Role lama dinormalisasi oleh migrasi `0028_account_model.sql`: `kepala_sekolah` 
 ## Implementasi
 
 - Halaman `/akun` hanya untuk admin, dengan tab **Akun master** dan **Akun siswa**.
-- Akun master memakai Edge Function `admin-create-user`. Password sementara dibuat otomatis dan hanya tampil sekali.
+- Akun master satu per satu memakai Edge Function `admin-create-user`; impor massal memakai `admin-create-master-accounts` per 20 baris (maksimal 100 akun per impor). Password sementara dibuat otomatis dan hanya tampil sekali.
+- Impor akun siswa dan akun master diproses per 20 baris dengan beberapa permintaan paralel, dan di dalam Edge Function tiap baris diproses paralel (batas 4) serta data siswa yang sudah ada diperiksa dalam satu kueri. Dialog menampilkan progres jumlah akun yang sudah diproses.
 - Akun siswa memakai Edge Function `admin-create-student-accounts`. Alias login siswa diturunkan dari NIS dengan SHA-256 dan domain internal, sama dengan kontrak login di `src/lib/auth-alias.ts`.
 - `rpc_list_student_accounts` menampilkan NIS, nama, kelas aktif, status akun, dan `user_id`.
 - `rpc_enroll_students` memasukkan hingga 200 siswa ke kelas pada tahun ajaran aktif, menangani enrollment yang sudah ada, dan mencatat audit.

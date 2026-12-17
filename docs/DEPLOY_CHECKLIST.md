@@ -85,6 +85,7 @@ Deploy seluruh function yang berubah atau baru:
 ```powershell
 npx supabase functions deploy scan-qr --linked
 npx supabase functions deploy admin-create-user --linked
+npx supabase functions deploy admin-create-master-accounts --linked
 npx supabase functions deploy admin-create-student-accounts --linked
 npx supabase functions deploy admin-account-actions --linked
 npx supabase functions deploy admin-delete-accounts --linked

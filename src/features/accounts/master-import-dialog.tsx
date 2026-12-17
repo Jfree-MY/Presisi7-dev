@@ -14,12 +14,22 @@ type Props = {
   onImported: (credentials: CredentialRow[], failures: Array<{ label: string; reason: string }>) => void;
 };
 
-type CreateUserData = {
-  email: string;
-  temporary_password: string;
+type CreateMasterAccountsData = {
+  created: Array<{
+    user_id: string;
+    email: string;
+    full_name: string;
+    role: string;
+    temporary_password: string;
+  }>;
+  failed: Array<{ row: number; email: string; reason: string }>;
+  created_count: number;
+  failed_count: number;
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const CHUNK_SIZE = 20;
+const CHUNK_CONCURRENCY = 3;
 
 const roleAliases: Record<string, MasterRole> = {
   admin: "admin",
@@ -115,51 +125,68 @@ export function MasterImportDialog({ open, onClose, onImported }: Props) {
     setIsRunning(true);
     setProgress({ current: 0, total: rows.length });
 
-    const credentials: CredentialRow[] = [];
-    const failures: Array<{ label: string; reason: string }> = [];
-    let finished = 0;
+    const chunks: Array<{
+      rows: Array<SheetRow & { role_value: MasterRole }>;
+      startIndex: number;
+    }> = [];
+    for (let index = 0; index < rows.length; index += CHUNK_SIZE) {
+      chunks.push({ rows: rows.slice(index, index + CHUNK_SIZE), startIndex: index });
+    }
 
-    const results = await mapWithConcurrency(rows, 5, async (row) => {
-      const name = (row.full_name ?? "").trim();
-      const email = (row.email ?? "").trim().toLowerCase();
-      let outcome: { credential?: CredentialRow; failure?: { label: string; reason: string } };
+    let finished = 0;
+    const results = await mapWithConcurrency(chunks, CHUNK_CONCURRENCY, async (chunk) => {
       try {
-        const result = await invokeEdgeFunction<CreateUserData>("admin-create-user", {
-          full_name: name,
-          email,
-          role: row.role_value,
-        });
-        outcome = {
-          credential: {
-            full_name: name,
-            email: result.email,
-            password: result.temporary_password,
+        const data = await invokeEdgeFunction<CreateMasterAccountsData>(
+          "admin-create-master-accounts",
+          {
+            rows: chunk.rows.map((row) => ({
+              full_name: (row.full_name ?? "").trim(),
+              email: (row.email ?? "").trim().toLowerCase(),
+              role: row.role_value,
+            })),
           },
+        );
+        return {
+          credentials: data.created.map((item) => ({
+            full_name: item.full_name,
+            email: item.email,
+            password: item.temporary_password,
+          })),
+          failures: data.failed.map((item) => ({
+            label: item.email || `Baris ${chunk.startIndex + item.row}`,
+            reason: item.reason,
+          })),
         };
       } catch (importError) {
-        outcome = {
-          failure: {
-            label: email,
-            reason: importError instanceof Error ? importError.message : "Gagal membuat akun.",
-          },
+        const message = importError instanceof Error ? importError.message : "Gagal membuat akun.";
+        return {
+          credentials: [],
+          failures: chunk.rows.map((row, index) => ({
+            label: (row.email ?? "").trim().toLowerCase() || `Baris ${chunk.startIndex + index + 1}`,
+            reason: message,
+          })),
         };
+      } finally {
+        finished += chunk.rows.length;
+        setProgress({ current: finished, total: rows.length });
       }
-      finished += 1;
-      setProgress({ current: finished, total: rows.length });
-      return outcome;
     });
 
-    for (const result of results) {
-      if (result.credential) credentials.push(result.credential);
-      if (result.failure) failures.push(result.failure);
-    }
+    const credentials: CredentialRow[] = results.flatMap((result) => result.credentials);
+    const failures: Array<{ label: string; reason: string }> = results.flatMap(
+      (result) => result.failures,
+    );
 
     await queryClient.invalidateQueries({ queryKey: ["staff", "master-accounts"] });
     setIsRunning(false);
     setProgress(null);
 
     if (credentials.length === 0) {
-      setError(`Tidak ada akun yang berhasil dibuat. ${failures.length} baris gagal.`);
+      setError(
+        failures.length > 0
+          ? `Tidak ada akun yang berhasil dibuat. ${failures[0]?.reason ?? ""}`
+          : "Tidak ada akun yang berhasil dibuat.",
+      );
       return;
     }
 

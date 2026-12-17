@@ -55,7 +55,7 @@ Tindakan: tidak ada perubahan.
 
 ### 7. Edge Function
 
-- `admin-create-user`, `admin-create-student-accounts`, `admin-account-actions`, `admin-delete-accounts`, dan `admin-update-account` memakai `admin.auth.getUser(token)` lalu memastikan profil pemanggil `role = 'admin'` dan aktif.
+- `admin-create-user`, `admin-create-master-accounts`, `admin-create-student-accounts`, `admin-account-actions`, `admin-delete-accounts`, dan `admin-update-account` memakai `admin.auth.getUser(token)` lalu memastikan profil pemanggil `role = 'admin'` dan aktif.
 - `scan-qr` mewajibkan bearer token dan memvalidasi token QR serta rahasia perangkat.
 - `mark-daily-alpa` memakai `x-cron-secret` dengan perbandingan waktu-konstan.
 
