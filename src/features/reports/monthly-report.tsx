@@ -15,16 +15,20 @@ import {
   dayDate,
   formatMonth,
   formatRate,
+  formatReportDate,
   isWeekend,
   jakartaMonth,
+  jakartaToday,
   statusLabels,
   statusShort,
   weekdayShort,
 } from "./status";
+import type { ReportSignature } from "./signature";
 
 type Props = {
   classes: ReportClass[];
   formula: string;
+  signature: ReportSignature;
 };
 
 function daysInMonth(monthValue: string): number {
@@ -32,7 +36,7 @@ function daysInMonth(monthValue: string): number {
   return new Date(Date.UTC(year ?? 2000, month ?? 1, 0)).getUTCDate();
 }
 
-export function MonthlyReport({ classes, formula }: Props) {
+export function MonthlyReport({ classes, formula, signature }: Props) {
   const { branding } = useSchoolBranding();
   const [month, setMonth] = useState(jakartaMonth);
   const [classId, setClassId] = useState("");
@@ -96,7 +100,7 @@ export function MonthlyReport({ classes, formula }: Props) {
     }
     for (const day of dayList) {
       if (dayKinds.get(day) === "holiday") {
-        tints[day + 3] = { fill: "FEE2E2", color: "B91C1C", bold: true };
+        tints[day + 3] = { fill: "FEE2E2", color: "991B1B", bold: true };
       }
     }
     return tints;
@@ -165,14 +169,11 @@ export function MonthlyReport({ classes, formula }: Props) {
           `Hari efektif: ${effectiveDays} dari ${days} hari`,
         ],
         legend: [
-          "Hadir (H)",
-          "Terlambat (T)",
-          "Izin (I)",
-          "Sakit (S)",
-          "Alpa (A)",
-          "Bolos (B)",
-          "Belum dicatat (-)",
-          { text: "Libur (L) - merah: libur sekolah, abu-abu: akhir pekan", color: "B91C1C" },
+          ...STATUS_ORDER.map((status) => `${statusShort[status]} = ${statusLabels[status]}`),
+          {
+            text: "L = libur (merah: libur sekolah, abu-abu: akhir pekan)",
+            color: "B91C1C",
+          },
         ],
         header,
         widths: [
@@ -183,6 +184,8 @@ export function MonthlyReport({ classes, formula }: Props) {
         ],
         leftColumns: [2],
         columnTints,
+        tintHeader: true,
+        signature: { ...signature, date: formatReportDate(jakartaToday()) },
         print: { fitToWidth: 2, repeatColumns: "$A:$D" },
         rows: data.rows.map((row, index) => [
           index + 1,
@@ -234,6 +237,7 @@ export function MonthlyReport({ classes, formula }: Props) {
         dayTypes: data.day_types,
         rows: data.rows,
         effectiveDays,
+        signature: { ...signature, date: formatReportDate(jakartaToday()) },
       });
     } catch (error) {
       setExportError(error instanceof Error ? error.message : "Ekspor PDF gagal.");

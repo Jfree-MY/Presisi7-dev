@@ -3,11 +3,13 @@ import { BarChart3, CalendarCheck2, CalendarRange, ShieldAlert } from "lucide-re
 import {
   useMyRole,
   useReportClasses,
+  useReportSignature,
   useSchoolFormula,
 } from "./queries";
 import { RangeReport } from "./range-report";
 import { DailyReport } from "./daily-report";
 import { MonthlyReport } from "./monthly-report";
+import { EMPTY_REPORT_SIGNATURE } from "./signature";
 
 type ReportTab = "harian" | "bulanan" | "rentang";
 
@@ -30,9 +32,11 @@ export function ReportsPage() {
 
   const classesQuery = useReportClasses(isAllowed);
   const formulaQuery = useSchoolFormula(isAllowed);
+  const signatureQuery = useReportSignature(isAllowed);
 
   const classes = classesQuery.data ?? [];
   const formula = formulaQuery.data ?? "hadir_plus_terlambat";
+  const signature = signatureQuery.data ?? EMPTY_REPORT_SIGNATURE;
 
   if (roleQuery.isLoading) {
     return (
@@ -96,11 +100,11 @@ export function ReportsPage() {
       {classesQuery.isLoading ? (
         <div className="panel loading-block">Memuat daftar kelas...</div>
       ) : tab === "harian" ? (
-        <DailyReport classes={classes} role={role} />
+        <DailyReport classes={classes} role={role} signature={signature} />
       ) : tab === "bulanan" ? (
-        <MonthlyReport classes={classes} formula={formula} />
+        <MonthlyReport classes={classes} formula={formula} signature={signature} />
       ) : (
-        <RangeReport classes={classes} formula={formula} />
+        <RangeReport classes={classes} formula={formula} signature={signature} />
       )}
     </section>
   );

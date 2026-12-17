@@ -2,6 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { getSupabase } from "../../lib/supabase";
 import { unwrapRpc } from "../../lib/rpc";
 import type { AppRole } from "../master-data/queries";
+import {
+  toReportSignature,
+  type ReportSignature,
+  type SchoolSignatureSettings,
+} from "./signature";
 
 export type ReportClass = { id: string; name: string };
 
@@ -83,6 +88,25 @@ export type RecapRow = {
   total: number;
   attendance_rate: number | string | null;
 };
+
+export function useReportSignature(enabled: boolean) {
+  return useQuery({
+    queryKey: ["report-signature"],
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<ReportSignature> => {
+      const { data, error } = await getSupabase()
+        .from("school_settings")
+        .select(
+          "report_place,tu_officer_name,tu_officer_nip,student_affairs_name,student_affairs_nip,principal_name,principal_nip",
+        )
+        .eq("id", 1)
+        .maybeSingle();
+      if (error) throw error;
+      return toReportSignature(data as SchoolSignatureSettings | null);
+    },
+  });
+}
 
 export function useMyRole() {
   return useQuery({

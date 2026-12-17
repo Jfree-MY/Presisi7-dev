@@ -155,6 +155,9 @@ Halaman **Pengaturan** hanya untuk Admin. Di sini Admin dapat mengubah:
 - Batas pengajuan datang terlambat (default 09:00)
 - Kewajiban scan pulang
 - Izin pengajuan mandiri siswa
+- Tempat penerbitan laporan, nama, dan NIP Staf TU/Petugas Kesiswaan, Wakasek Kesiswaan, serta Kepala Sekolah
+
+Blok tanda tangan pada unduhan Excel/PDF memakai isian terakhir. Tanggal yang tercetak adalah tanggal unduhan, bukan tanggal laporan. Kolom yang dikosongkan tetap tampil sebagai garis tanda tangan kosong.
 
 Setiap penyimpanan menaikkan versi kebijakan dan tercatat di halaman Audit sebagai `school_settings.update`.
 
@@ -164,6 +167,7 @@ Setiap penyimpanan menaikkan versi kebijakan dan tercatat di halaman Audit sebag
 - Admin dan Staff TU dapat menekan **Input** atau **Koreksi** pada tab Harian untuk membuat atau memperbaiki catatan kehadiran.
 - Setiap koreksi wajib memiliki alasan dan tercatat di halaman Audit.
 - Petugas piket hanya dapat mengoreksi kehadiran hari ini.
+- Unduhan Excel dan PDF laporan memuat blok tanda tangan berupa tabel tanpa garis/warna: Wakil Kepala Bidang Kesiswaan (kiri atas), tempat/tanggal dan Staf TU/Petugas Kesiswaan (kanan atas), serta Mengetahui / Kepala Sekolah (tengah bawah). Isi nama/NIP diatur di **Pengaturan**.
 
 ## 6c. Notifikasi dalam aplikasi
 

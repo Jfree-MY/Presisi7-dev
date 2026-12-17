@@ -8,6 +8,7 @@ import {
   ImagePlus,
   LockKeyhole,
   Palette,
+  PenLine,
   ShieldCheck,
   Trash2,
 } from "lucide-react";
@@ -72,6 +73,13 @@ export function SettingsPage() {
   const [formula, setFormula] = useState("hadir_plus_terlambat");
   const [requireCheckout, setRequireCheckout] = useState(true);
   const [allowStudentRequest, setAllowStudentRequest] = useState(true);
+  const [reportPlace, setReportPlace] = useState("");
+  const [tuName, setTuName] = useState("");
+  const [tuNip, setTuNip] = useState("");
+  const [affairsName, setAffairsName] = useState("");
+  const [affairsNip, setAffairsNip] = useState("");
+  const [principalName, setPrincipalName] = useState("");
+  const [principalNip, setPrincipalNip] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -88,6 +96,13 @@ export function SettingsPage() {
     setFormula(settings.attendance_formula);
     setRequireCheckout(settings.require_checkout_scan);
     setAllowStudentRequest(settings.allow_student_leave_request);
+    setReportPlace(settings.report_place ?? "");
+    setTuName(settings.tu_officer_name ?? "");
+    setTuNip(settings.tu_officer_nip ?? "");
+    setAffairsName(settings.student_affairs_name ?? "");
+    setAffairsNip(settings.student_affairs_nip ?? "");
+    setPrincipalName(settings.principal_name ?? "");
+    setPrincipalNip(settings.principal_nip ?? "");
   }, [settingsQuery.data]);
 
   useEffect(() => {
@@ -135,6 +150,13 @@ export function SettingsPage() {
         p_allow_student_leave_request: allowStudentRequest,
         p_attendance_formula: formula,
         p_late_arrival_request_cutoff: lateCutoff,
+        p_report_place: reportPlace.trim(),
+        p_tu_officer_name: tuName.trim(),
+        p_tu_officer_nip: tuNip.trim(),
+        p_student_affairs_name: affairsName.trim(),
+        p_student_affairs_nip: affairsNip.trim(),
+        p_principal_name: principalName.trim(),
+        p_principal_nip: principalNip.trim(),
         p_idempotency_key: newUuid(),
       });
       if (rpcError) throw rpcError;
@@ -204,6 +226,21 @@ export function SettingsPage() {
     if (!lateCutoff) {
       setError("Batas pengajuan datang terlambat wajib diisi.");
       return;
+    }
+    const signatureChecks: Array<[string, string, number]> = [
+      ["Tempat penerbitan laporan", reportPlace, 120],
+      ["Nama Staf TU/Petugas Kesiswaan", tuName, 120],
+      ["NIP Staf TU/Petugas Kesiswaan", tuNip, 40],
+      ["Nama Wakil Kepala Bidang Kesiswaan", affairsName, 120],
+      ["NIP Wakil Kepala Bidang Kesiswaan", affairsNip, 40],
+      ["Nama Kepala Sekolah", principalName, 120],
+      ["NIP Kepala Sekolah", principalNip, 40],
+    ];
+    for (const [label, value, max] of signatureChecks) {
+      if (value.trim().length > max) {
+        setError(`${label} maksimal ${max} karakter.`);
+        return;
+      }
     }
     saveMutation.mutate();
   };
@@ -556,6 +593,118 @@ export function SettingsPage() {
                 />
                 Izinkan siswa mengajukan izin/sakit mandiri
               </label>
+            </div>
+          </div>
+        </section>
+
+        <section className="panel" aria-labelledby="settings-signature-title">
+          <div className="panel-head">
+            <div>
+              <h2 id="settings-signature-title">
+                <PenLine size={17} aria-hidden="true" /> Tanda tangan laporan
+              </h2>
+              <p className="muted">
+                Nama dan NIP tampil pada blok tanda tangan di bagian bawah unduhan Excel dan PDF
+                laporan: Wakil Kepala Bidang Kesiswaan di kiri atas, tempat/tanggal dan Staf
+                TU/Petugas Kesiswaan di kanan atas, serta Mengetahui Kepala Sekolah di tengah bawah.
+                Kolom boleh dikosongkan bila belum ditetapkan.
+              </p>
+            </div>
+          </div>
+
+          <div className="form-grid">
+            <div className="form-field form-field-full">
+              <label className="field-label" htmlFor="settings-report-place">
+                Tempat penerbitan laporan
+              </label>
+              <input
+                id="settings-report-place"
+                value={reportPlace}
+                onChange={(event) => setReportPlace(event.target.value)}
+                maxLength={120}
+                placeholder="Contoh: Pandeglang"
+                disabled={saveMutation.isPending}
+              />
+              <span className="field-hint">
+                Digabung dengan tanggal unduhan, misalnya "Pandeglang, 16 Desember 2026".
+              </span>
+            </div>
+
+            <div className="form-field">
+              <label className="field-label" htmlFor="settings-tu-name">
+                Nama Staf TU/Petugas Kesiswaan
+              </label>
+              <input
+                id="settings-tu-name"
+                value={tuName}
+                onChange={(event) => setTuName(event.target.value)}
+                maxLength={120}
+                placeholder="Nama lengkap dan gelar"
+                disabled={saveMutation.isPending}
+              />
+            </div>
+            <div className="form-field">
+              <label className="field-label" htmlFor="settings-tu-nip">
+                NIP Staf TU/Petugas Kesiswaan
+              </label>
+              <input
+                id="settings-tu-nip"
+                value={tuNip}
+                onChange={(event) => setTuNip(event.target.value)}
+                maxLength={40}
+                placeholder="NIP atau NIPPPK"
+                disabled={saveMutation.isPending}
+              />
+            </div>
+
+            <div className="form-field">
+              <label className="field-label" htmlFor="settings-affairs-name">
+                Nama Wakil Kepala Bidang Kesiswaan
+              </label>
+              <input
+                id="settings-affairs-name"
+                value={affairsName}
+                onChange={(event) => setAffairsName(event.target.value)}
+                maxLength={120}
+                placeholder="Nama lengkap dan gelar"
+                disabled={saveMutation.isPending}
+              />
+            </div>
+            <div className="form-field">
+              <label className="field-label" htmlFor="settings-affairs-nip">
+                NIP Wakil Kepala Bidang Kesiswaan
+              </label>
+              <input
+                id="settings-affairs-nip"
+                value={affairsNip}
+                onChange={(event) => setAffairsNip(event.target.value)}
+                maxLength={40}
+                placeholder="NIP atau NIPPPK"
+                disabled={saveMutation.isPending}
+              />
+            </div>
+
+            <div className="form-field">
+              <label className="field-label" htmlFor="settings-principal-name">Nama Kepala Sekolah</label>
+              <input
+                id="settings-principal-name"
+                value={principalName}
+                onChange={(event) => setPrincipalName(event.target.value)}
+                maxLength={120}
+                placeholder="Nama lengkap dan gelar"
+                disabled={saveMutation.isPending}
+              />
+            </div>
+            <div className="form-field">
+              <label className="field-label" htmlFor="settings-principal-nip">NIP Kepala Sekolah</label>
+              <input
+                id="settings-principal-nip"
+                value={principalNip}
+                onChange={(event) => setPrincipalNip(event.target.value)}
+                maxLength={40}
+                placeholder="NIP atau NIPPPK"
+                disabled={saveMutation.isPending}
+              />
             </div>
           </div>
         </section>

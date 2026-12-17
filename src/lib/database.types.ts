@@ -684,6 +684,13 @@ export type Database = {
           school_level: string
           school_name: string
           theme_color: string
+          report_place: string | null
+          tu_officer_name: string | null
+          tu_officer_nip: string | null
+          student_affairs_name: string | null
+          student_affairs_nip: string | null
+          principal_name: string | null
+          principal_nip: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -700,6 +707,13 @@ export type Database = {
           school_level?: string
           school_name?: string
           theme_color?: string
+          report_place?: string | null
+          tu_officer_name?: string | null
+          tu_officer_nip?: string | null
+          student_affairs_name?: string | null
+          student_affairs_nip?: string | null
+          principal_name?: string | null
+          principal_nip?: string | null
           updated_at?: string
         }
         Update: {
@@ -715,6 +729,13 @@ export type Database = {
           school_level?: string
           school_name?: string
           theme_color?: string
+          report_place?: string | null
+          tu_officer_name?: string | null
+          tu_officer_nip?: string | null
+          student_affairs_name?: string | null
+          student_affairs_nip?: string | null
+          principal_name?: string | null
+          principal_nip?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -1280,6 +1301,13 @@ export type Database = {
           p_school_level: string
           p_school_name: string
           p_theme_color: string
+          p_report_place?: string | null
+          p_tu_officer_name?: string | null
+          p_tu_officer_nip?: string | null
+          p_student_affairs_name?: string | null
+          p_student_affairs_nip?: string | null
+          p_principal_name?: string | null
+          p_principal_nip?: string | null
         }
         Returns: Json
       }

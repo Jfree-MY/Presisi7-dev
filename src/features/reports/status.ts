@@ -45,8 +45,19 @@ const monthFormatter = new Intl.DateTimeFormat("id-ID", {
   timeZone: "UTC",
 });
 
+const reportDateFormatter = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
 export function formatLongDate(value: string): string {
   return dateFormatter.format(new Date(`${value}T00:00:00Z`));
+}
+
+export function formatReportDate(value: string): string {
+  return reportDateFormatter.format(new Date(`${value}T00:00:00Z`));
 }
 
 export function formatMonth(value: string): string {

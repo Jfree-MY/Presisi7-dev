@@ -19,6 +19,7 @@ Satu sheet `Rentang`:
 - Meta: rentang tanggal, kelas, jumlah siswa, formula kehadiran, dan kata kunci pencarian bila ada.
 - Header: No, NIS, Nama, Kelas, Hadir, Terlambat, Izin, Sakit, Alpa, Bolos, Total, Kehadiran.
 - Keterangan status di bagian bawah.
+- Blok tanda tangan: tabel tanpa garis/warna dengan Wakil Kepala Bidang Kesiswaan (kiri atas), tempat/tanggal dan Staf TU/Petugas Kesiswaan (kanan atas), serta Mengetahui / Kepala Sekolah (tengah bawah) — diatur di Pengaturan.
 - Logo disematkan ke dalam file, bukan tautan.
 
 ## Isi PDF
@@ -28,7 +29,8 @@ A4 landscape dengan header sekolah, logo, dan garis aksen tema:
 1. Ringkasan total catatan dan tingkat kehadiran.
 2. Tabel rekap per kelas: status, total, dan persentase kehadiran.
 3. Tabel rekap per siswa: NIS, nama, kelas, seluruh status, total, dan persentase.
-4. Footer nama sekolah dan nomor halaman.
+4. Blok tanda tangan di halaman terakhir (halaman baru bila ruang tidak cukup).
+5. Footer nama sekolah dan nomor halaman.
 
 Kepala tabel memakai warna tema sekolah dengan teks yang otomatis kontras.
 

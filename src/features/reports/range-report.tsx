@@ -9,10 +9,12 @@ import {
   STATUS_ORDER,
   formatLongDate,
   formatRate,
+  formatReportDate,
   jakartaToday,
   shiftDays,
   statusLabels,
 } from "./status";
+import type { ReportSignature } from "./signature";
 
 const PAGE_SIZE = 50;
 
@@ -23,9 +25,10 @@ function monthStart(): string {
 type Props = {
   classes: ReportClass[];
   formula: string;
+  signature: ReportSignature;
 };
 
-export function RangeReport({ classes, formula }: Props) {
+export function RangeReport({ classes, formula, signature }: Props) {
   const { branding } = useSchoolBranding();
   const [isExporting, setIsExporting] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
@@ -120,12 +123,29 @@ export function RangeReport({ classes, formula }: Props) {
         schoolLogo: logo,
         meta: [
           `Rentang: ${formatLongDate(startDate)} sampai ${formatLongDate(endDate)}`,
-          `Kelas: ${selectedClassName}`,
-          `Jumlah siswa: ${exportRows.length}`,
-          `Formula kehadiran: ${formula === "hadir_plus_terlambat" ? "hadir + terlambat" : "hadir saja"}`,
-          ...(debouncedSearch ? [`Pencarian: ${debouncedSearch}`] : []),
+          `Kelas: ${selectedClassName}${debouncedSearch ? ` (cari: ${debouncedSearch})` : ""}`,
+          `Total catatan: ${totalRecords}`,
+          `Tingkat kehadiran: ${formatRate(attendanceRate)} (${formula === "hadir_plus_terlambat" ? "Hadir + terlambat" : "Hadir saja"})`,
         ],
-        legend: STATUS_ORDER.map((status) => statusLabels[status]),
+        ...(pdfClassRows.length > 0
+          ? {
+              summary: {
+                header: [
+                  "Kelas",
+                  ...STATUS_ORDER.map((status) => statusLabels[status]),
+                  "Total",
+                  "Kehadiran",
+                ],
+                rows: pdfClassRows.map((row) => [
+                  row.class_name,
+                  ...STATUS_ORDER.map((status) => row.counts[status] ?? 0),
+                  row.total,
+                  row.total > 0 ? formatRate(row.rate) : "-",
+                ]),
+                leftColumns: [0],
+              },
+            }
+          : {}),
         header: [
           "No",
           "NIS",
@@ -146,6 +166,7 @@ export function RangeReport({ classes, formula }: Props) {
         ]),
         widths: [6, 16, 34, 18, 9, 10, 8, 8, 8, 8, 9, 11],
         leftColumns: [2],
+        signature: { ...signature, date: formatReportDate(jakartaToday()) },
         print: { fitToWidth: 1, repeatColumns: "A:D" },
       });
       setExportNotice(`Rekap ${exportRows.length} siswa diunduh sebagai Excel.`);
@@ -182,6 +203,7 @@ export function RangeReport({ classes, formula }: Props) {
         attendanceRate,
         classRows: pdfClassRows,
         rows: exportRows,
+        signature: { ...signature, date: formatReportDate(jakartaToday()) },
       });
       setExportNotice(`Rekap ${exportRows.length} siswa diunduh sebagai PDF.`);
     } catch (error) {

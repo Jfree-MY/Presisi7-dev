@@ -1,4 +1,5 @@
 import type { jsPDF } from "jspdf";
+import type { UserOptions } from "jspdf-autotable";
 import { hexToRgb, normalizeHex, readableOn } from "../../lib/branding";
 import type { DailyReportRow, MonthlyReportRow, RecapRow } from "./queries";
 import {
@@ -9,6 +10,7 @@ import {
   statusLabels,
   statusShort,
 } from "./status";
+import type { ReportSignature } from "./signature";
 
 type JsPdf = jsPDF;
 
@@ -22,6 +24,21 @@ type PdfHeader = {
 };
 
 const PAGE_MARGIN = 12;
+const PAGE_BOTTOM_LIMIT = 11;
+const TABLE_MARGIN = {
+  left: PAGE_MARGIN,
+  right: PAGE_MARGIN,
+  top: PAGE_MARGIN,
+  bottom: PAGE_MARGIN,
+};
+const SIGNATURE_LEFT_INSET = 8;
+const SIGNATURE_TITLE_GAP = 5.2;
+const SIGNATURE_NAME_SPACE = 22;
+const SIGNATURE_LINE = 4.2;
+const SIGNATURE_NIP_GAP = 4.6;
+const SIGNATURE_CENTER_SPACE = 18;
+const SIGNATURE_CENTER_TITLE_GAP = 5.2;
+const SIGNATURE_CENTER_NAME_SPACE = 27;
 
 function drawHeader(doc: JsPdf, header: PdfHeader): number {
   const width = doc.internal.pageSize.getWidth();
@@ -69,7 +86,7 @@ function drawHeader(doc: JsPdf, header: PdfHeader): number {
 
 type LegendItem = { text: string; danger?: boolean };
 
-function drawLegend(doc: JsPdf, startY: number, items: LegendItem[]): void {
+function drawLegend(doc: JsPdf, startY: number, items: LegendItem[]): number {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);
   const maxX = doc.internal.pageSize.getWidth() - PAGE_MARGIN;
@@ -87,6 +104,274 @@ function drawLegend(doc: JsPdf, startY: number, items: LegendItem[]): void {
     x += width;
   }
   doc.setTextColor(0, 0, 0);
+  return y;
+}
+
+function measureLegendHeight(doc: JsPdf, items: LegendItem[]): number {
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.5);
+  const maxX = doc.internal.pageSize.getWidth() - PAGE_MARGIN;
+  let x = PAGE_MARGIN;
+  let lines = 1;
+  for (const item of items) {
+    const width = doc.getTextWidth(item.text) + 5;
+    if (x + width > maxX) {
+      x = PAGE_MARGIN;
+      lines += 1;
+    }
+    x += width;
+  }
+  return (lines - 1) * 4.2;
+}
+
+type SignatureColumns = {
+  leftX: number;
+  rightX: number;
+  leftWidth: number;
+  centerWidth: number;
+  rightWidth: number;
+};
+
+function signatureColumns(doc: JsPdf): SignatureColumns {
+  const contentWidth = doc.internal.pageSize.getWidth() - PAGE_MARGIN * 2;
+  const leftX = PAGE_MARGIN + SIGNATURE_LEFT_INSET;
+  const centerX = PAGE_MARGIN + contentWidth * 0.46;
+  const rightX = PAGE_MARGIN + contentWidth * 0.8;
+  return {
+    leftX,
+    rightX,
+    leftWidth: Math.max(20, centerX - leftX - 6),
+    centerWidth: Math.max(20, rightX - centerX - 6),
+    rightWidth: Math.max(20, PAGE_MARGIN + contentWidth - rightX),
+  };
+}
+
+function signatureTextLines(doc: JsPdf, text: string, width: number): string[] {
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  return doc.splitTextToSize(text, width) as string[];
+}
+
+function signatureBlockHeight(doc: JsPdf, signature: ReportSignature): number {
+  const cols = signatureColumns(doc);
+  const leftName = signature.studentAffairsName.trim() || "............................";
+  const rightName = signature.tuName.trim() || "............................";
+  const centerName = signature.principalName.trim() || "............................";
+  const topLines = Math.max(
+    signatureTextLines(doc, leftName, cols.leftWidth).length,
+    signatureTextLines(doc, rightName, cols.rightWidth).length,
+  );
+  const centerLines = signatureTextLines(doc, centerName, cols.centerWidth).length;
+  return (
+    SIGNATURE_TITLE_GAP +
+    SIGNATURE_NAME_SPACE +
+    (topLines - 1) * SIGNATURE_LINE +
+    SIGNATURE_CENTER_SPACE +
+    SIGNATURE_CENTER_NAME_SPACE +
+    (centerLines - 1) * SIGNATURE_LINE +
+    SIGNATURE_NIP_GAP +
+    2
+  );
+}
+
+function drawSignatures(doc: JsPdf, signature: ReportSignature, startY: number): void {
+  const cols = signatureColumns(doc);
+  let y = startY;
+
+  const drawText = (
+    x: number,
+    maxWidth: number,
+    text: string,
+    topY: number,
+    underlineWidth?: number,
+  ): number => {
+    const lines = signatureTextLines(doc, text, maxWidth);
+    lines.forEach((line, index) => {
+      const lineY = topY + index * SIGNATURE_LINE;
+      doc.text(line, x, lineY);
+      if (underlineWidth) {
+        doc.setLineWidth(0.4);
+        doc.line(x, lineY + 1.2, x + underlineWidth, lineY + 1.2);
+      }
+    });
+    return lines.length;
+  };
+  const nipTop = (topY: number, nameLines: number) =>
+    topY + (Math.max(1, nameLines) - 1) * SIGNATURE_LINE + SIGNATURE_NIP_GAP;
+  const nameText = (value: string) => value.trim() || "............................";
+  const nipText = (value: string) =>
+    value.trim() ? `NIP ${value.trim()}` : "NIP ............................";
+  const underlineFor = (nip: string, maxWidth: number) => {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    return Math.min(doc.getTextWidth(nip), maxWidth);
+  };
+
+  const placeDate = [signature.place.trim(), signature.date.trim()].filter(Boolean).join(", ");
+  if (placeDate) drawText(cols.rightX, cols.rightWidth, placeDate, y);
+
+  const titleY = y + SIGNATURE_TITLE_GAP;
+  drawText(cols.leftX, cols.leftWidth, "Wakil Kepala Bidang Kesiswaan,", titleY);
+  drawText(cols.rightX, cols.rightWidth, "Staf TU/Petugas Kesiswaan,", titleY);
+
+  const nameTop = titleY + SIGNATURE_NAME_SPACE;
+  const leftName = nameText(signature.studentAffairsName);
+  const rightName = nameText(signature.tuName);
+  const leftNip = nipText(signature.studentAffairsNip);
+  const rightNip = nipText(signature.tuNip);
+
+  const leftLines = drawText(
+    cols.leftX,
+    cols.leftWidth,
+    leftName,
+    nameTop,
+    underlineFor(leftNip, cols.leftWidth),
+  );
+  drawText(cols.leftX, cols.leftWidth, leftNip, nipTop(nameTop, leftLines));
+  const rightLines = drawText(
+    cols.rightX,
+    cols.rightWidth,
+    rightName,
+    nameTop,
+    underlineFor(rightNip, cols.rightWidth),
+  );
+  drawText(cols.rightX, cols.rightWidth, rightNip, nipTop(nameTop, rightLines));
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const centerName = nameText(signature.principalName);
+  const centerNip = nipText(signature.principalNip);
+  const centerNameLines = signatureTextLines(doc, centerName, cols.centerWidth);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  const centerBlockWidth = Math.min(
+    cols.centerWidth,
+    Math.max(
+      doc.getTextWidth("Mengetahui,"),
+      doc.getTextWidth("Kepala Sekolah"),
+      doc.getTextWidth(centerNip),
+      ...centerNameLines.map((line) => doc.getTextWidth(line)),
+    ),
+  );
+  const centerLeftX = Math.max(PAGE_MARGIN, pageWidth / 2 - centerBlockWidth / 2);
+
+  const centerTop =
+    nameTop + (Math.max(leftLines, rightLines) - 1) * SIGNATURE_LINE + SIGNATURE_CENTER_SPACE;
+  drawText(centerLeftX, cols.centerWidth, "Mengetahui,", centerTop);
+  drawText(
+    centerLeftX,
+    cols.centerWidth,
+    "Kepala Sekolah",
+    centerTop + SIGNATURE_CENTER_TITLE_GAP,
+  );
+
+  const centerNameTop = centerTop + SIGNATURE_CENTER_NAME_SPACE;
+  const centerLines = drawText(
+    centerLeftX,
+    cols.centerWidth,
+    centerName,
+    centerNameTop,
+    underlineFor(centerNip, cols.centerWidth),
+  );
+  drawText(centerLeftX, cols.centerWidth, centerNip, nipTop(centerNameTop, centerLines));
+}
+
+type TableRow = (string | number)[][];
+type AutoTableFn = (doc: JsPdf, options: UserOptions) => void;
+type TableBuilder = (body: TableRow) => UserOptions;
+
+function drawTable(
+  doc: JsPdf,
+  autoTable: AutoTableFn,
+  createScratchDoc: () => JsPdf,
+  startY: number,
+  body: TableRow,
+  build: TableBuilder,
+  neededBelow: number,
+): void {
+  if (neededBelow <= 0 || body.length === 0) {
+    autoTable(doc, { ...build(body), startY, margin: TABLE_MARGIN });
+    return;
+  }
+
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const rowHeights = body.map(() => 0);
+  let headHeight = 0;
+  autoTable(createScratchDoc(), {
+    ...build(body),
+    startY: PAGE_MARGIN,
+    margin: TABLE_MARGIN,
+    didDrawCell: (data) => {
+      if (data.section === "head" && data.column.index === 0) {
+        headHeight = Math.max(headHeight, data.row.height);
+      } else if (data.section === "body" && data.column.index === 0) {
+        rowHeights[data.row.index] = data.row.height;
+      }
+    },
+  });
+
+  const pages: number[][] = [];
+  let current: number[] = [];
+  let cursorY = startY + headHeight;
+  const contentBottom = pageHeight - TABLE_MARGIN.bottom;
+  rowHeights.forEach((height, index) => {
+    if (current.length > 0 && cursorY + height > contentBottom) {
+      pages.push(current);
+      current = [];
+      cursorY = TABLE_MARGIN.top + headHeight;
+    }
+    current.push(index);
+    cursorY += height;
+  });
+  if (current.length > 0) pages.push(current);
+  if (pages.length === 0) {
+    autoTable(doc, { ...build(body), startY, margin: TABLE_MARGIN });
+    return;
+  }
+
+  const limit = pageHeight - neededBelow - PAGE_BOTTOM_LIMIT;
+  const pageEnd = (pageIndex: number, rows: number[]) => {
+    const top = pageIndex === 0 ? startY : TABLE_MARGIN.top;
+    const rowsHeight = rows.reduce((sum, index) => sum + (rowHeights[index] ?? 0), 0);
+    return top + headHeight + rowsHeight;
+  };
+  const lastIndex = pages.length - 1;
+  const lastRows = pages[lastIndex] ?? [];
+  let split = false;
+  if (pageEnd(lastIndex, lastRows) > limit && lastRows.length > 1) {
+    const remaining = [...lastRows];
+    const moved: number[] = [];
+    while (remaining.length > 1) {
+      const index = remaining.pop();
+      if (index === undefined) break;
+      moved.unshift(index);
+      const movedHeight = moved.reduce((sum, item) => sum + (rowHeights[item] ?? 0), 0);
+      if (TABLE_MARGIN.top + headHeight + movedHeight <= limit) break;
+    }
+    const movedHeight = moved.reduce((sum, item) => sum + (rowHeights[item] ?? 0), 0);
+    if (
+      moved.length > 0 &&
+      remaining.length > 0 &&
+      TABLE_MARGIN.top + headHeight + movedHeight <= limit
+    ) {
+      pages[lastIndex] = remaining;
+      pages.push(moved);
+      split = true;
+    }
+  }
+
+  if (!split) {
+    autoTable(doc, { ...build(body), startY, margin: TABLE_MARGIN });
+    return;
+  }
+
+  pages.forEach((rowIndexes, pageIndex) => {
+    if (pageIndex > 0) doc.addPage();
+    autoTable(doc, {
+      ...build(rowIndexes.map((index) => body[index] ?? [])),
+      startY: pageIndex === 0 ? startY : TABLE_MARGIN.top,
+      margin: TABLE_MARGIN,
+    });
+  });
 }
 
 function drawFooters(doc: JsPdf, school: string): void {
@@ -120,6 +405,7 @@ export type DailyPdfOptions = {
   schoolLogo?: string | null;
   isNonSchoolDay: boolean;
   rows: DailyReportRow[];
+  signature?: ReportSignature;
 };
 
 export async function exportDailyPdf(options: DailyPdfOptions): Promise<void> {
@@ -143,20 +429,19 @@ export async function exportDailyPdf(options: DailyPdfOptions): Promise<void> {
       : {}),
   });
 
-  autoTable(doc, {
-    startY,
-    margin: { left: PAGE_MARGIN, right: PAGE_MARGIN },
+  const tableBody: TableRow = options.rows.map((row, index) => [
+    index + 1,
+    row.nis,
+    row.student_name,
+    row.class_name,
+    row.status ? statusLabels[row.status] : "Belum dicatat",
+    row.check_in ?? "-",
+    row.check_out ?? "-",
+    row.notes ?? "",
+  ]);
+  const buildTable: TableBuilder = (body) => ({
     head: [["No", "NIS", "Nama", "Kelas", "Status", "Masuk", "Keluar", "Catatan"]],
-    body: options.rows.map((row, index) => [
-      index + 1,
-      row.nis,
-      row.student_name,
-      row.class_name,
-      row.status ? statusLabels[row.status] : "Belum dicatat",
-      row.check_in ?? "-",
-      row.check_out ?? "-",
-      row.notes ?? "",
-    ]),
+    body,
     theme: "grid",
     styles: {
       font: "helvetica",
@@ -193,8 +478,7 @@ export async function exportDailyPdf(options: DailyPdfOptions): Promise<void> {
       }
     },
   });
-
-  drawLegend(doc, Math.min(lastTableY(doc, startY) + 6, 196), [
+  const legendItems: LegendItem[] = [
     ...STATUS_ORDER.map((status) => ({
       text: `${statusShort[status]} = ${statusLabels[status]}`,
     })),
@@ -202,7 +486,24 @@ export async function exportDailyPdf(options: DailyPdfOptions): Promise<void> {
     ...(options.isNonSchoolDay
       ? [{ text: "Libur = hari libur sekolah", danger: true }]
       : []),
-  ]);
+  ];
+  const signatureReserve = options.signature
+    ? 6 + measureLegendHeight(doc, legendItems) + 10 + signatureBlockHeight(doc, options.signature) + 2
+    : 0;
+  drawTable(
+    doc,
+    autoTable,
+    () => new JsPDF({ unit: "mm", format: [297, 2000] }),
+    startY,
+    tableBody,
+    buildTable,
+    signatureReserve,
+  );
+
+  const dailyLegendY = drawLegend(doc, Math.min(lastTableY(doc, startY) + 6, 196), legendItems);
+  if (options.signature) {
+    drawSignatures(doc, options.signature, dailyLegendY + 10);
+  }
 
   drawFooters(doc, options.schoolName);
   doc.save(`presensi-harian-${options.date}.pdf`);
@@ -219,6 +520,7 @@ export type MonthlyPdfOptions = {
   dayTypes: Record<string, string>;
   rows: MonthlyReportRow[];
   effectiveDays: number;
+  signature?: ReportSignature;
 };
 
 type DayKind = "holiday" | "weekend" | "school";
@@ -329,11 +631,9 @@ export async function exportMonthlyPdf(options: MonthlyPdfOptions): Promise<void
       });
     }
 
-    autoTable(doc, {
-      startY,
-      margin: { left: PAGE_MARGIN, right: PAGE_MARGIN },
+    const buildTable: TableBuilder = (tableRows) => ({
       head: [head],
-      body,
+      body: tableRows,
       theme: "grid",
       styles: {
         font: "helvetica",
@@ -368,13 +668,34 @@ export async function exportMonthlyPdf(options: MonthlyPdfOptions): Promise<void
         }
       },
     });
-
-    drawLegend(doc, Math.min(lastTableY(doc, startY) + 6, 196), [
+    const legendItems: LegendItem[] = [
       ...STATUS_ORDER.map((status) => ({
         text: `${statusShort[status]} = ${statusLabels[status]}`,
       })),
       { text: "L = libur (merah: libur sekolah, abu-abu: akhir pekan)", danger: true },
-    ]);
+    ];
+    const signatureReserve =
+      isLast && options.signature
+        ? 6 +
+          measureLegendHeight(doc, legendItems) +
+          10 +
+          signatureBlockHeight(doc, options.signature) +
+          2
+        : 0;
+    drawTable(
+      doc,
+      autoTable,
+      () => new JsPDF({ unit: "mm", format: [297, 2000] }),
+      startY,
+      body,
+      buildTable,
+      signatureReserve,
+    );
+
+    const legendY = drawLegend(doc, Math.min(lastTableY(doc, startY) + 6, 196), legendItems);
+    if (isLast && options.signature) {
+      drawSignatures(doc, options.signature, legendY + 10);
+    }
   });
 
   drawFooters(doc, options.schoolName);
@@ -402,6 +723,7 @@ export type RangePdfOptions = {
   attendanceRate: number;
   classRows: RangeClassSummary[];
   rows: RecapRow[];
+  signature?: ReportSignature;
 };
 
 export async function exportRangePdf(options: RangePdfOptions): Promise<void> {
@@ -481,9 +803,29 @@ export async function exportRangePdf(options: RangePdfOptions): Promise<void> {
     });
   }
 
-  autoTable(doc, {
-    startY: nextY,
-    margin: { left: PAGE_MARGIN, right: PAGE_MARGIN },
+  const contentWidth = doc.internal.pageSize.getWidth() - PAGE_MARGIN * 2;
+  const fixedWidth = 9 + 19 + 52 + 24;
+  const trailingCount = statusColumns.length + 2;
+  const trailingWidth = Math.max(10, (contentWidth - fixedWidth) / trailingCount);
+  const mainColumnStyles: Record<number, Record<string, unknown>> = {
+    0: { cellWidth: 9, halign: "center" },
+    1: { cellWidth: 19, halign: "center" },
+    2: { cellWidth: 52, halign: "left" },
+    3: { cellWidth: 24, halign: "center" },
+  };
+  for (let index = 0; index < trailingCount; index += 1) {
+    mainColumnStyles[4 + index] = { cellWidth: trailingWidth, halign: "center" };
+  }
+  const tableBody: TableRow = options.rows.map((row, index) => [
+    index + 1,
+    row.nis,
+    row.student_name,
+    row.class_name,
+    ...STATUS_ORDER.map((status) => row[status]),
+    row.total,
+    formatRate(row.attendance_rate),
+  ]);
+  const buildTable: TableBuilder = (body) => ({
     head: [[
       "No",
       "NIS",
@@ -493,15 +835,7 @@ export async function exportRangePdf(options: RangePdfOptions): Promise<void> {
       "Total",
       "Kehadiran",
     ]],
-    body: options.rows.map((row, index) => [
-      index + 1,
-      row.nis,
-      row.student_name,
-      row.class_name,
-      ...STATUS_ORDER.map((status) => row[status]),
-      row.total,
-      formatRate(row.attendance_rate),
-    ]),
+    body,
     theme: "grid",
     styles: {
       font: "helvetica",
@@ -519,13 +853,24 @@ export async function exportRangePdf(options: RangePdfOptions): Promise<void> {
       fontSize: 7,
       halign: "center",
     },
-    columnStyles: {
-      0: { cellWidth: 9, halign: "center" },
-      1: { cellWidth: 19, halign: "center" },
-      2: { cellWidth: 52, halign: "left" },
-      3: { cellWidth: 24, halign: "center" },
-    },
+    columnStyles: mainColumnStyles,
   });
+  const signatureReserve = options.signature
+    ? 10 + signatureBlockHeight(doc, options.signature) + 2
+    : 0;
+  drawTable(
+    doc,
+    autoTable,
+    () => new JsPDF({ unit: "mm", format: [297, 2000] }),
+    nextY,
+    tableBody,
+    buildTable,
+    signatureReserve,
+  );
+
+  if (options.signature) {
+    drawSignatures(doc, options.signature, lastTableY(doc, nextY) + 10);
+  }
 
   drawFooters(doc, options.schoolName);
   doc.save(`rekap-presensi-${options.startDate}-${options.endDate}.pdf`);

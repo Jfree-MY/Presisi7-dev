@@ -23,17 +23,21 @@ import { loadPngImage } from "../../lib/image";
 import {
   STATUS_ORDER,
   formatLongDate,
+  formatReportDate,
   jakartaToday,
   statusLabels,
+  statusShort,
 } from "./status";
+import type { ReportSignature } from "./signature";
 import type { AppRole } from "../master-data/queries";
 
 type Props = {
   classes: ReportClass[];
   role: AppRole;
+  signature: ReportSignature;
 };
 
-export function DailyReport({ classes, role }: Props) {
+export function DailyReport({ classes, role, signature }: Props) {
   const { branding } = useSchoolBranding();
   const [date, setDate] = useState(jakartaToday);
   const [classId, setClassId] = useState("");
@@ -68,10 +72,6 @@ export function DailyReport({ classes, role }: Props) {
   }, {});
   const unrecorded = rows.filter((row) => row.status === null).length;
 
-  const dayNote = isNonSchoolDay
-    ? `Status: ${dayType === "holiday" ? "hari libur" : "hari tanpa belajar"} di kalender sekolah`
-    : null;
-
   const handleExport = async () => {
     setExportError(null);
     setIsExporting(true);
@@ -88,7 +88,7 @@ export function DailyReport({ classes, role }: Props) {
       }
       const className = classes.find((item) => item.id === classId)?.name ?? "Semua kelas";
       const columnTints: Record<number, XlsColumnTint> = isNonSchoolDay
-        ? { 4: { fill: "FEE2E2", color: "B91C1C", bold: true } }
+        ? { 4: { fill: "FEE2E2", color: "991B1B", bold: true } }
         : {};
       const logo = branding.logo_url ? await loadPngImage(branding.logo_url) : null;
       await downloadXls({
@@ -98,22 +98,22 @@ export function DailyReport({ classes, role }: Props) {
         schoolName: branding.school_name,
         themeColor: branding.theme_color,
         schoolLogo: logo,
-        meta: [
-          `Kelas: ${className}`,
-          `Tanggal: ${formatLongDate(date)}`,
-          ...(dayNote ? [dayNote] : []),
-        ],
+        meta: [`Kelas: ${className}`, `Tanggal: ${formatLongDate(date)}`],
+        ...(isNonSchoolDay
+          ? { note: "Status: hari libur / tanpa belajar pada kalender sekolah" }
+          : {}),
         legend: [
-          ...STATUS_ORDER.map((status) => statusLabels[status]),
-          "Belum dicatat",
+          ...STATUS_ORDER.map((status) => `${statusShort[status]} = ${statusLabels[status]}`),
+          "Belum dicatat = belum ada catatan",
           ...(isNonSchoolDay
-            ? [{ text: "Libur - hari libur sekolah (kolom status merah)", color: "B91C1C" }]
+            ? [{ text: "Libur = hari libur sekolah", color: "B91C1C" }]
             : []),
         ],
         header: ["No", "NIS", "Nama", "Kelas", "Status", "Masuk", "Keluar", "Catatan"],
         widths: [5, 14, 28, 14, 14, 10, 10, 26],
         leftColumns: [2],
         columnTints,
+        signature: { ...signature, date: formatReportDate(jakartaToday()) },
         print: { fitToWidth: 1 },
         rows: data.rows.map((row, index) => [
           index + 1,
@@ -158,6 +158,7 @@ export function DailyReport({ classes, role }: Props) {
         schoolLogo: logo?.dataUrl ?? null,
         isNonSchoolDay,
         rows: data.rows,
+        signature: { ...signature, date: formatReportDate(jakartaToday()) },
       });
     } catch (error) {
       setExportError(error instanceof Error ? error.message : "Ekspor PDF gagal.");
