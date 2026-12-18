@@ -16,7 +16,9 @@ Job `rpc_mark_daily_alpa` berjalan tiap jam pukul :05 WIB. Setelah cutoff kelas 
 | Check-in ada, check-out kosong, scan pulang diwajibkan | `bolos` | `auto_bolos` |
 | Check-in ada, scan pulang tidak diwajibkan | tetap `hadir`/`terlambat` | tidak ada |
 | Sudah izin, sakit, alpa, atau bolos | tidak diubah | tidak ada |
-| Terlambat karena izin tanpa scan masuk | tetap `terlambat` | tidak ada |
+| Izin datang terlambat disetujui, belum check-in sampai `partial_at` | `alpa` | `auto_alpa` (basis `late_arrival_partial_at`) |
+| Izin datang terlambat disetujui, sudah check-in dalam batas, tidak check-out | `bolos` | `auto_bolos` |
+| Izin datang terlambat masih `pending` (belum diputuskan TU/Admin) | tidak diubah | tidak ada |
 
 Saat berubah menjadi bolos:
 
@@ -46,4 +48,5 @@ Trigger `attendance_notify_absence` pada `public.attendance` mengirim notifikasi
 ## Verifikasi
 
 - `supabase/tests/database/alpa_after_checkout_smoke.sql` mencakup: alpa, bolos, check-in dipertahankan, event `auto_bolos`, notifikasi alpa/bolos, tidak ada duplikasi saat run ulang, dan fallback saat scan pulang dimatikan.
-- Migrasi: `0066_auto_bolos_event_type.sql` dan `0067_auto_bolos_and_notifications.sql`.
+- `supabase/tests/database/late_arrival_lifecycle_smoke.sql` mencakup: cutoff per `partial_at` izin datang terlambat, alpa setelah batas izin tanpa check-in, terlambat saat check-in dalam batas, bolos saat tidak check-out, notifikasi, dan laporan harian `Belum dicatat`.
+- Migrasi: `0066_auto_bolos_event_type.sql`, `0067_auto_bolos_and_notifications.sql`, dan `0069_late_arrival_report_status.sql`.

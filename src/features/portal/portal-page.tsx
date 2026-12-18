@@ -12,6 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useLeaveRequests, describeDayPart, type LeaveRequestStatus, type LeaveRequestType } from "../requests/queries";
+import { PENDING_LATE_ARRIVAL_NOTE } from "../requests/late-arrival";
 import { RequestDialog } from "../requests/request-dialog";
 import { useSchoolFormula } from "../../lib/school-settings";
 import {
@@ -425,6 +426,11 @@ export function PortalPage() {
                         {request.day_part !== "full_day" ? (
                           <span className="muted portal-request-scope">
                             {describeDayPart(request.day_part, request.partial_at)}
+                          </span>
+                        ) : null}
+                        {request.day_part === "late_arrival" && request.status === "pending" && request.verified_at ? (
+                          <span className="muted portal-request-scope">
+                            Laporan: belum dicatat · {PENDING_LATE_ARRIVAL_NOTE}
                           </span>
                         ) : null}
                       </div>

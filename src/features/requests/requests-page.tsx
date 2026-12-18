@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarRange,
   CheckCircle2,
@@ -8,12 +8,16 @@ import {
   Plus,
   Search,
   ShieldAlert,
+  Trash2,
   XCircle,
 } from "lucide-react";
 import { getSupabase } from "../../lib/supabase";
 import { useAuth } from "../../app/auth-provider";
 import type { AppRole } from "../master-data/queries";
 import { useLeaveRequests, useRequestClasses, describeDayPart, type LeaveRequestRow, type LeaveRequestStatus, type LeaveRequestType } from "./queries";
+import { PENDING_LATE_ARRIVAL_NOTE } from "./late-arrival";
+import { DeleteRequestsDialog } from "./delete-requests-dialog";
+import type { LeaveRequestDeleteResult } from "./delete-requests-range";
 import { RequestDialog } from "./request-dialog";
 import { ReviewDialog, type ReviewDecision } from "./review-dialog";
 
@@ -68,8 +72,24 @@ const statusTabs: { value: LeaveRequestStatus | "all"; label: string }[] = [
   { value: "all", label: "Semua" },
 ];
 
+const deleteStatusLabels: Record<LeaveRequestStatus | "all", string> = {
+  all: "Semua status",
+  pending: "Menunggu",
+  approved: "Disetujui",
+  rejected: "Ditolak",
+};
+
+const deleteTypeLabels: Record<LeaveRequestType | "all", string> = {
+  all: "Semua jenis",
+  izin: "Izin",
+  sakit: "Sakit",
+};
+
+const numberFormatter = new Intl.NumberFormat("id-ID");
+
 export function RequestsPage() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const roleQuery = useMyRole();
   const role = roleQuery.data ?? null;
 
@@ -82,6 +102,11 @@ export function RequestsPage() {
   const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
   const [message, setMessage] = useState<string | null>(null);
+  const [deleteStatus, setDeleteStatus] = useState<LeaveRequestStatus | "all">("all");
+  const [deleteType, setDeleteType] = useState<LeaveRequestType | "all">("all");
+  const [deleteClassId, setDeleteClassId] = useState("");
+  const [deleteNotice, setDeleteNotice] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
   const [review, setReview] = useState<{ request: LeaveRequestRow; decision: ReviewDecision } | null>(null);
 
@@ -105,10 +130,16 @@ export function RequestsPage() {
   const classesQuery = useRequestClasses(isAdmin);
   const dateFilterInvalid =
     Boolean(dateFrom || dateTo) && (!dateFrom || !dateTo || dateTo < dateFrom);
+  const dateRangeValid = Boolean(dateFrom && dateTo && dateTo >= dateFrom);
 
   useEffect(() => {
     setPage(1);
+    setDeleteNotice(null);
   }, [classFilter, dateFrom, dateTo]);
+
+  useEffect(() => {
+    setDeleteNotice(null);
+  }, [deleteStatus, deleteType, deleteClassId]);
 
   const requestsQuery = useLeaveRequests(
     {
@@ -155,6 +186,45 @@ export function RequestsPage() {
   const total = requestsQuery.data?.total ?? 0;
   const rows = requestsQuery.data?.requests ?? [];
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const deleteClassName =
+    (classesQuery.data ?? []).find((item) => item.id === deleteClassId)?.name ??
+    "Semua kelas";
+  const deleteFilterSummary = `status ${deleteStatusLabels[deleteStatus].toLowerCase()}, jenis ${deleteTypeLabels[deleteType].toLowerCase()}, kelas ${deleteClassName.toLowerCase()}`;
+
+  const handleDeleted = async (result: LeaveRequestDeleteResult) => {
+    setDeleteOpen(false);
+    const cleanupFailed = result.attachment_cleanup_failed
+      ? " Sebagian lampiran mungkin masih tersimpan dan perlu dibersihkan manual."
+      : "";
+    const detached =
+      result.attendance_detached > 0
+        ? ` ${numberFormatter.format(result.attendance_detached)} tautan kehadiran dilepas tanpa menghapus catatan kehadiran.`
+        : "";
+    const filtered =
+      result.status !== "all" ||
+      result.request_type !== "all" ||
+      Boolean(result.class_id);
+    setDeleteNotice(
+      `${numberFormatter.format(result.requests)} riwayat pengajuan dan ` +
+        `${numberFormatter.format(result.attachments)} lampiran pada ${formatDate(result.start_date)} ` +
+        `sampai ${formatDate(result.end_date)}${filtered ? " sesuai filter" : ""} sudah dihapus.${detached}${cleanupFailed}`,
+    );
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["leave-requests"] }),
+      queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] }),
+      queryClient.invalidateQueries({ queryKey: ["dashboard-trend"] }),
+      queryClient.invalidateQueries({ queryKey: ["dashboard-pending-requests"] }),
+      queryClient.invalidateQueries({ queryKey: ["attendance-daily"] }),
+      queryClient.invalidateQueries({ queryKey: ["attendance-monthly"] }),
+      queryClient.invalidateQueries({ queryKey: ["attendance-summary"] }),
+      queryClient.invalidateQueries({ queryKey: ["attendance-recap"] }),
+      queryClient.invalidateQueries({ queryKey: ["portal-attendance"] }),
+      queryClient.invalidateQueries({ queryKey: ["portal-today"] }),
+      queryClient.invalidateQueries({ queryKey: ["audit-logs"] }),
+      queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+      queryClient.invalidateQueries({ queryKey: ["notifications-unread"] }),
+    ]);
+  };
 
   return (
     <section className="page-content requests-page">
@@ -164,7 +234,7 @@ export function RequestsPage() {
           <h1>Izin &amp; sakit</h1>
           <p className="muted">
             {canReview
-              ? "Keputusan akhir setelah pengajuan diverifikasi wali kelas. Persetujuan sehari penuh mengisi catatan kehadiran; izin setengah hari memperpanjang jendela scan dan menambah keterangan."
+              ? "Keputusan akhir setelah pengajuan diverifikasi wali kelas. Persetujuan sehari penuh mengisi catatan kehadiran; izin datang terlambat tercatat Terlambat dengan batas jam scan masuk dan pulang."
               : role === "wali_kelas"
                 ? "Verifikasi pengajuan kelas binaan Anda, lalu teruskan ke TU/Admin untuk keputusan akhir."
                 : "Pantau status pengajuan izin/sakit Anda beserta tahap verifikasinya."}
@@ -285,6 +355,111 @@ export function RequestsPage() {
           </p>
         ) : null}
 
+        {isAdmin ? (
+          <section className="panel request-danger-panel" aria-labelledby="request-delete-title">
+            <div className="panel-head">
+              <div>
+                <h2 id="request-delete-title">
+                  <Trash2 size={17} aria-hidden="true" /> Hapus riwayat pengajuan
+                </h2>
+                <p className="muted">
+                  {dateRangeValid
+                    ? `Menghapus pengajuan pada rentang ${formatDate(dateFrom)} sampai ${formatDate(dateTo)} dengan ${deleteFilterSummary}. Filter di panel ini yang membatasi penghapusan; filter daftar di atas tidak memengaruhi.`
+                    : "Isi tanggal mulai dan selesai di atas untuk mengaktifkan penghapusan riwayat pengajuan."}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="button-danger"
+                onClick={() => {
+                  setDeleteNotice(null);
+                  setDeleteOpen(true);
+                }}
+                disabled={!dateRangeValid}
+              >
+                <Trash2 size={15} aria-hidden="true" /> Hapus data rentang
+              </button>
+            </div>
+            <div className="request-admin-filters request-danger-filters">
+              <div className="form-field">
+                <label className="field-label" htmlFor="request-delete-status">
+                  Status yang dihapus
+                </label>
+                <select
+                  id="request-delete-status"
+                  value={deleteStatus}
+                  onChange={(event) =>
+                    setDeleteStatus(event.target.value as LeaveRequestStatus | "all")
+                  }
+                >
+                  <option value="all">Semua status</option>
+                  <option value="pending">Menunggu</option>
+                  <option value="approved">Disetujui</option>
+                  <option value="rejected">Ditolak</option>
+                </select>
+              </div>
+              <div className="form-field">
+                <label className="field-label" htmlFor="request-delete-type">
+                  Jenis pengajuan
+                </label>
+                <select
+                  id="request-delete-type"
+                  value={deleteType}
+                  onChange={(event) =>
+                    setDeleteType(event.target.value as LeaveRequestType | "all")
+                  }
+                >
+                  <option value="all">Semua jenis</option>
+                  <option value="izin">Izin</option>
+                  <option value="sakit">Sakit</option>
+                </select>
+              </div>
+              <div className="form-field">
+                <label className="field-label" htmlFor="request-delete-class">
+                  Kelas
+                </label>
+                <select
+                  id="request-delete-class"
+                  value={deleteClassId}
+                  onChange={(event) => setDeleteClassId(event.target.value)}
+                  disabled={classesQuery.isLoading}
+                >
+                  <option value="">Semua kelas</option>
+                  {(classesQuery.data ?? []).map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}{item.academicYearName ? ` - ${item.academicYearName}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            {deleteNotice ? (
+              <p className="alert-success" role="status">
+                {deleteNotice}
+              </p>
+            ) : (
+              <p className="backup-hint">
+                Tindakan permanen. Pengajuan dan lampirannya dihapus dari database serta penyimpanan.
+                Catatan kehadiran, data siswa, kelas, dan akun tidak ikut terhapus. Alasan dan jumlah
+                data yang dihapus tercatat di audit.
+              </p>
+            )}
+          </section>
+        ) : null}
+
+        {deleteOpen && dateRangeValid ? (
+          <DeleteRequestsDialog
+            startDate={dateFrom}
+            endDate={dateTo}
+            status={deleteStatus}
+            requestType={deleteType}
+            classId={deleteClassId}
+            className={deleteClassName}
+            onClose={() => setDeleteOpen(false)}
+            onDeleted={handleDeleted}
+          />
+        ) : null}
+
         {dateFilterInvalid ? (
           <div className="empty-panel empty-panel-compact">
             <CalendarRange size={24} aria-hidden="true" />
@@ -359,6 +534,11 @@ export function RequestsPage() {
                     ) : null}
                     {row.verification_notes ? (
                       <span className="request-notes">Catatan verifikasi: {row.verification_notes}</span>
+                    ) : null}
+                    {row.day_part === "late_arrival" && row.status === "pending" && row.verified_at ? (
+                      <span className="request-notes">
+                        Laporan: belum dicatat · {PENDING_LATE_ARRIVAL_NOTE}
+                      </span>
                     ) : null}
                     {row.review_notes ? <span className="request-notes">Catatan: {row.review_notes}</span> : null}
                   </div>

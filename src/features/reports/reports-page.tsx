@@ -104,7 +104,12 @@ export function ReportsPage() {
       ) : tab === "bulanan" ? (
         <MonthlyReport classes={classes} formula={formula} signature={signature} />
       ) : (
-        <RangeReport classes={classes} formula={formula} signature={signature} />
+        <RangeReport
+          classes={classes}
+          formula={formula}
+          signature={signature}
+          isAdmin={role === "admin"}
+        />
       )}
     </section>
   );

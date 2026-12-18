@@ -31,6 +31,8 @@ import {
 import type { ReportSignature } from "./signature";
 import type { AppRole } from "../master-data/queries";
 
+const PAGE_SIZE = 50;
+
 type Props = {
   classes: ReportClass[];
   role: AppRole;
@@ -43,6 +45,7 @@ export function DailyReport({ classes, role, signature }: Props) {
   const [classId, setClassId] = useState("");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [isExporting, setIsExporting] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -57,6 +60,10 @@ export function DailyReport({ classes, role, signature }: Props) {
     return () => window.clearTimeout(timer);
   }, [search]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [date, classId, debouncedSearch]);
+
   const reportQuery = useDailyReport(
     { date, classId, search: debouncedSearch },
     Boolean(date),
@@ -65,6 +72,9 @@ export function DailyReport({ classes, role, signature }: Props) {
   const rows = reportQuery.data?.rows ?? [];
   const dayType = reportQuery.data?.day_type ?? null;
   const isNonSchoolDay = dayType === "holiday" || dayType === "no_school";
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedRows = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   const counts = STATUS_ORDER.reduce<Record<string, number>>((acc, status) => {
     acc[status] = rows.filter((row) => row.status === status).length;
@@ -318,9 +328,9 @@ export function DailyReport({ classes, role, signature }: Props) {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((row, index) => (
+                    {pagedRows.map((row, index) => (
                       <tr key={row.student_id}>
-                        <td className="report-index">{index + 1}</td>
+                        <td className="report-index">{(currentPage - 1) * PAGE_SIZE + index + 1}</td>
                         <th scope="row">
                           <span className="report-student">{row.student_name}</span>
                           <span className="report-nis">NIS {row.nis}</span>
@@ -360,6 +370,34 @@ export function DailyReport({ classes, role, signature }: Props) {
                 </table>
               </div>
             )}
+
+            {rows.length > PAGE_SIZE ? (
+              <div className="pagination">
+                <span>
+                  Menampilkan {(currentPage - 1) * PAGE_SIZE + 1} sampai{" "}
+                  {Math.min(currentPage * PAGE_SIZE, rows.length)} dari {rows.length} siswa
+                </span>
+                <div className="pagination-actions">
+                  <button
+                    type="button"
+                    className="button-quiet button-compact"
+                    disabled={currentPage <= 1}
+                    onClick={() => setPage(Math.max(1, currentPage - 1))}
+                  >
+                    Sebelumnya
+                  </button>
+                  <span>Halaman {currentPage} / {totalPages}</span>
+                  <button
+                    type="button"
+                    className="button-quiet button-compact"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
+                  >
+                    Berikutnya
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
         </>
       )}

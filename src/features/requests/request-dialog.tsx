@@ -10,6 +10,7 @@ import { getSupabase } from "../../lib/supabase";
 import { unwrapRpc } from "../../lib/rpc";
 import { newUuid } from "../../lib/uuid";
 import { useLeaveStudents } from "./queries";
+import { clockDot, lateArrivalCutoffMessage } from "./late-arrival";
 import { useSchoolSettings } from "../settings/queries";
 
 const schema = z
@@ -112,7 +113,8 @@ export function RequestDialog({ open, onClose, onSaved, studentMode, fixedStuden
   const isHalfDay = dayPart !== "full_day";
   const singleDay = requestType === "izin" || isHalfDay;
   const lateCutoff = settingsQuery.data?.late_arrival_request_cutoff.slice(0, 5) ?? "09:00";
-  const lateClosed = startDate === todayJakarta() && nowTime > lateCutoff;
+  const lateCutoffLabel = clockDot(lateCutoff);
+  const lateClosed = dayPart === "late_arrival" && startDate === todayJakarta() && nowTime > lateCutoff;
 
   useEffect(() => {
     if (!open) return;
@@ -120,11 +122,6 @@ export function RequestDialog({ open, onClose, onSaved, studentMode, fixedStuden
     const timer = window.setInterval(() => setNowTime(nowJakartaTime()), 30000);
     return () => window.clearInterval(timer);
   }, [open]);
-
-  useEffect(() => {
-    if (!open || !lateClosed || dayPart !== "late_arrival") return;
-    setValue("day_part", "full_day", { shouldValidate: true });
-  }, [open, lateClosed, dayPart, setValue]);
 
   useEffect(() => {
     if (!open) return;
@@ -212,14 +209,8 @@ export function RequestDialog({ open, onClose, onSaved, studentMode, fixedStuden
         className="form-grid"
         onSubmit={handleSubmit((values) => {
           setServerError(null);
-          if (
-            values.day_part === "late_arrival" &&
-            values.start_date === todayJakarta() &&
-            nowJakartaTime() > lateCutoff
-          ) {
-            setServerError(
-              `Pengajuan datang terlambat sudah ditutup pukul ${lateCutoff} WIB.`,
-            );
+          if (values.day_part === "late_arrival" && lateClosed) {
+            setServerError(lateArrivalCutoffMessage(lateCutoff));
             return;
           }
           mutation.mutate(
@@ -270,16 +261,19 @@ export function RequestDialog({ open, onClose, onSaved, studentMode, fixedStuden
           <label className="field-label" htmlFor="request-day-part">Lingkup waktu</label>
           <select id="request-day-part" {...register("day_part")}>
             <option value="full_day">Sehari penuh</option>
-            <option value="late_arrival" disabled={lateClosed}>
-              Datang terlambat{lateClosed ? ` (ditutup pukul ${lateCutoff})` : ""}
-            </option>
+            <option value="late_arrival">Datang terlambat</option>
             <option value="early_leave">Pulang lebih awal</option>
           </select>
           {dayPart !== "late_arrival" && settingsQuery.data ? (
             <span className="field-hint">
-              Pengajuan datang terlambat hanya bisa dikirim sampai pukul {lateCutoff} WIB pada
+              Pengajuan datang terlambat hanya bisa dikirim sampai pukul {lateCutoffLabel} WIB pada
               tanggal yang diajukan.
             </span>
+          ) : null}
+          {lateClosed ? (
+            <p className="alert-warning form-field-full" role="alert">
+              {lateArrivalCutoffMessage(lateCutoff)}
+            </p>
           ) : null}
         </div>
 
@@ -297,7 +291,7 @@ export function RequestDialog({ open, onClose, onSaved, studentMode, fixedStuden
             {errors.partial_at ? <span className="field-error">{errors.partial_at.message}</span> : null}
             <span className="field-hint">
               {dayPart === "late_arrival"
-                ? `Pengajuan hanya bisa dikirim sampai pukul ${lateCutoff} WIB. Scan masuk tetap diterima sampai jam ini dan siswa tetap tercatat terlambat di laporan.`
+                ? `Pengajuan hanya bisa dikirim sampai pukul ${lateCutoffLabel} WIB. Jika disetujui, laporan mencatat Terlambat; siswa harus scan masuk sampai jam ini. Bila tidak, siswa tercatat alpa; bila sudah scan masuk tetapi tidak scan pulang, siswa tercatat bolos.`
                 : "Scan pulang diterima mulai jam ini."}{" "}
               Berlaku untuk satu tanggal dan tidak mengubah kehadiran yang sudah tercatat hadir.
             </span>

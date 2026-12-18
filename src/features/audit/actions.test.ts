@@ -56,6 +56,43 @@ describe("auditSummary", () => {
     ).toBe("2 siswa masuk · 1 dilewati");
   });
 
+  it("summarizes deleted attendance range", () => {
+    expect(
+      auditSummary(
+        log({
+          action: "attendance.delete_range",
+          table_name: "attendance",
+          new_data: {
+            attendance: 3,
+            attendance_events: 2,
+            start_date: "2026-12-17",
+            end_date: "2026-12-18",
+          },
+        }),
+      ),
+    ).toBe("3 catatan dihapus · 2 riwayat scan · 2026-12-17 s.d. 2026-12-18");
+  });
+
+  it("summarizes deleted request range", () => {
+    expect(
+      auditSummary(
+        log({
+          action: "attendance_request.delete_range",
+          table_name: "attendance_requests",
+          new_data: {
+            requests: 2,
+            attachments: 1,
+            attendance_detached: 1,
+            start_date: "2031-02-10",
+            end_date: "2031-02-12",
+          },
+        }),
+      ),
+    ).toBe(
+      "2 pengajuan dihapus · 1 lampiran · 1 tautan kehadiran dilepas · 2031-02-10 s.d. 2031-02-12",
+    );
+  });
+
   it("falls back to the reason when there is no data", () => {
     expect(auditSummary(log({ new_data: null, old_data: null, reason: "Koreksi manual" }))).toBe("Koreksi manual");
   });

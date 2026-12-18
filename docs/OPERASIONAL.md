@@ -49,6 +49,7 @@ Setelah cutoff:
 
 - Siswa yang sama sekali tidak memiliki catatan kehadiran dibuat **alpa**.
 - Siswa yang sudah check-in tetapi belum check-out diubah menjadi **bolos**; waktu check-in dipertahankan dan event `auto_bolos` dicatat.
+- Siswa dengan izin datang terlambat yang sudah disetujui tetapi belum check-in sampai `partial_at` diubah menjadi **alpa**; bila sudah check-in dalam batas izin lalu tidak check-out, menjadi **bolos**. Siswa yang pengajuan datang terlambatnya masih `pending` dilewati dan tampil `Belum dicatat` di laporan.
 - Perubahan hanya dilakukan bila **scan pulang diwajibkan**. Bila scan pulang tidak diwajibkan, siswa yang sudah check-in tetap hadir/terlambat.
 - Setiap alpa atau bolos baru mengirim notifikasi in-app ke wali kelas kelas tersebut. Detail jumlah ada di `detail.alpa` dan `detail.bolos` pada `job_runs`.
 - Siswa yang sudah menjadi bolos tidak dapat melakukan scan pulang; Admin/Staff TU dapat mengoreksi lewat tab Harian dengan alasan.
@@ -152,7 +153,7 @@ Halaman **Pengaturan** hanya untuk Admin. Di sini Admin dapat mengubah:
 - Nama dan jenjang sekolah
 - Formula tingkat kehadiran
 - Jam cutoff alpa cadangan (dipakai hanya bila scan pulang tidak diwajibkan atau jadwal tidak punya jam pulang)
-- Batas pengajuan datang terlambat (default 09:00)
+- Batas pengajuan datang terlambat (default 09:00). Setelah lewat, form menampilkan peringatan `batas waktu pengajuan izin datang terlambat maksimal pukul HH.MM` dan server menolak pengajuan.
 - Kewajiban scan pulang
 - Izin pengajuan mandiri siswa
 - Tempat penerbitan laporan, nama, dan NIP Staf TU/Petugas Kesiswaan, Wakasek Kesiswaan, serta Kepala Sekolah
@@ -167,7 +168,11 @@ Setiap penyimpanan menaikkan versi kebijakan dan tercatat di halaman Audit sebag
 - Admin dan Staff TU dapat menekan **Input** atau **Koreksi** pada tab Harian untuk membuat atau memperbaiki catatan kehadiran.
 - Setiap koreksi wajib memiliki alasan dan tercatat di halaman Audit.
 - Petugas piket hanya dapat mengoreksi kehadiran hari ini.
+- Pengajuan datang terlambat yang sudah diverifikasi wali kelas tetapi belum disetujui TU/Admin tampil `Belum dicatat` dengan keterangan `Pengajuan izin datang terlambat belum disetujui oleh TU`. Setelah disetujui TU/Admin tampil `Terlambat` dengan keterangan `izin datang terlambat sampai pukul HH.MM`; siswa tanpa check-in sampai batas itu menjadi `alpa`, dan siswa yang check-in lalu tidak check-out menjadi `bolos`.
 - Unduhan Excel dan PDF laporan memuat blok tanda tangan berupa tabel tanpa garis/warna: Wakil Kepala Bidang Kesiswaan (kiri atas), tempat/tanggal dan Staf TU/Petugas Kesiswaan (kanan atas), serta Mengetahui / Kepala Sekolah (tengah bawah). Isi nama/NIP diatur di **Pengaturan**.
+- Khusus Admin, tab **Rentang tanggal** memiliki panel **Hapus data kehadiran**. Penghapusan mencakup catatan kehadiran dan riwayat scan pada rentang tanggal aktif; bila filter kelas diisi, hanya kelas tersebut yang dihapus, sedangkan tanpa filter kelas berlaku untuk semua kelas. Panel menampilkan dampak lebih dulu, mewajibkan alasan dan frasa `HAPUS DATA KEHADIRAN`, lalu tercatat di Audit (`attendance.delete_range`). Data siswa, kelas, jadwal, kalender, dan pengajuan izin/sakit tidak ikut terhapus. Detail: `docs/FASE_28_DELETE_ATTENDANCE_RANGE.md`.
+- Khusus Admin, halaman **Izin & sakit** memiliki panel **Hapus riwayat pengajuan** setelah tanggal filter diisi. Panel memiliki filter khusus status (semua/menunggu/disetujui/ditolak), jenis (semua/izin/sakit), dan kelas yang membatasi penghapusan. Pengajuan yang rentang tanggalnya bersinggungan dengan rentang aktif serta cocok dengan filter dihapus beserta lampirannya; catatan kehadiran tetap ada dengan tautan pengajuan dilepas. Wajib alasan dan frasa `HAPUS DATA PENGAJUAN`, lalu tercatat di Audit (`attendance_request.delete_range`). Detail: `docs/FASE_29_DELETE_REQUEST_RANGE.md`.
+- Tabel rekap kehadiran harian dan bulanan menampilkan maksimal 50 baris per halaman dengan navigasi halaman; ringkasan KPI dan unduhan tetap mencakup seluruh siswa pada filter aktif. Tombol unduhan `.xlsx` dan PDF hanya di panel filter laporan bulanan.
 
 ## 6c. Notifikasi dalam aplikasi
 

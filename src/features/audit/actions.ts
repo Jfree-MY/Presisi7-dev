@@ -26,8 +26,10 @@ export const auditActionLabels: Record<string, string> = {
   "attendance.correction": "Koreksi absensi",
   "attendance.bolos": "Penetapan bolos",
   "attendance.auto_alpa": "Alpa otomatis",
+  "attendance.delete_range": "Data kehadiran dihapus",
   "attendance_request.submit": "Pengajuan izin/sakit",
   "attendance_request.review": "Review pengajuan",
+  "attendance_request.delete_range": "Riwayat pengajuan dihapus",
   "qr_token.issue": "QR diterbitkan",
   "qr_token.revoke": "QR dicabut",
   "device.pairing_created": "Kode pairing dibuat",
@@ -86,8 +88,10 @@ export const auditActionGroups: AuditActionGroup[] = [
       "attendance.correction",
       "attendance.bolos",
       "attendance.auto_alpa",
+      "attendance.delete_range",
       "attendance_request.submit",
       "attendance_request.review",
+      "attendance_request.delete_range",
     ],
   },
   {
@@ -174,6 +178,25 @@ export function auditSummary(log: AuditLogRow): string {
   }
   if (typeof data.removed_count === "number") parts.push(`${data.removed_count} siswa keluar`);
   if (typeof data.revoked_count === "number") parts.push(`${data.revoked_count} QR dicabut`);
+  if (typeof data.attendance === "number" && typeof data.attendance_events === "number") {
+    parts.push(`${data.attendance} catatan dihapus`);
+    parts.push(`${data.attendance_events} riwayat scan`);
+    if (typeof data.start_date === "string" && typeof data.end_date === "string") {
+      parts.push(`${data.start_date} s.d. ${data.end_date}`);
+    }
+  }
+  if (typeof data.requests === "number" && typeof data.attendance_detached === "number") {
+    parts.push(`${data.requests} pengajuan dihapus`);
+    if (typeof data.attachments === "number" && data.attachments > 0) {
+      parts.push(`${data.attachments} lampiran`);
+    }
+    if (data.attendance_detached > 0) {
+      parts.push(`${data.attendance_detached} tautan kehadiran dilepas`);
+    }
+    if (typeof data.start_date === "string" && typeof data.end_date === "string") {
+      parts.push(`${data.start_date} s.d. ${data.end_date}`);
+    }
+  }
 
   if (parts.length === 0) {
     const preferred = ["full_name", "name", "role", "is_active", "grade_level", "count", "total"];

@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, CalendarRange, FileSpreadsheet, FileText, Search, Users } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { BarChart3, CalendarRange, FileSpreadsheet, FileText, Search, Trash2, Users } from "lucide-react";
 import { fetchAllRangeRecap, useAttendanceRange, type RecapRow, type ReportClass } from "./queries";
 import { downloadXls } from "./export";
 import { exportRangePdf } from "./pdf";
+import { DeleteRangeDialog } from "./delete-range-dialog";
+import type { AttendanceDeleteResult } from "./delete-range";
 import { useSchoolBranding } from "../../app/branding-provider";
 import { loadPngImage } from "../../lib/image";
 import {
@@ -17,6 +20,7 @@ import {
 import type { ReportSignature } from "./signature";
 
 const PAGE_SIZE = 50;
+const numberFormatter = new Intl.NumberFormat("id-ID");
 
 function monthStart(): string {
   return `${jakartaToday().slice(0, 8)}01`;
@@ -26,14 +30,18 @@ type Props = {
   classes: ReportClass[];
   formula: string;
   signature: ReportSignature;
+  isAdmin: boolean;
 };
 
-export function RangeReport({ classes, formula, signature }: Props) {
+export function RangeReport({ classes, formula, signature, isAdmin }: Props) {
+  const queryClient = useQueryClient();
   const { branding } = useSchoolBranding();
   const [isExporting, setIsExporting] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteNotice, setDeleteNotice] = useState<string | null>(null);
   const [startDate, setStartDate] = useState(monthStart);
   const [endDate, setEndDate] = useState(jakartaToday);
   const [classId, setClassId] = useState("");
@@ -211,6 +219,28 @@ export function RangeReport({ classes, formula, signature }: Props) {
     } finally {
       setIsExportingPdf(false);
     }
+  };
+
+  const handleDeleted = async (result: AttendanceDeleteResult) => {
+    setDeleteOpen(false);
+    setDeleteNotice(
+      `${numberFormatter.format(result.attendance)} catatan kehadiran dan ` +
+        `${numberFormatter.format(result.attendance_events)} riwayat scan ` +
+        `${classId ? `kelas ${selectedClassName} ` : ""}pada ` +
+        `${formatLongDate(result.start_date)} sampai ${formatLongDate(result.end_date)} sudah dihapus.`,
+    );
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["attendance-daily"] }),
+      queryClient.invalidateQueries({ queryKey: ["attendance-monthly"] }),
+      queryClient.invalidateQueries({ queryKey: ["attendance-summary"] }),
+      queryClient.invalidateQueries({ queryKey: ["attendance-recap"] }),
+      queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] }),
+      queryClient.invalidateQueries({ queryKey: ["dashboard-trend"] }),
+      queryClient.invalidateQueries({ queryKey: ["portal-attendance"] }),
+      queryClient.invalidateQueries({ queryKey: ["portal-today"] }),
+      queryClient.invalidateQueries({ queryKey: ["audit-logs"] }),
+      queryClient.invalidateQueries({ queryKey: ["backup-summary"] }),
+    ]);
   };
 
   return (
@@ -428,6 +458,53 @@ export function RangeReport({ classes, formula, signature }: Props) {
           </div>
         </>
       )}
+
+      {isAdmin ? (
+        <section className="panel report-danger-panel" aria-labelledby="report-delete-title">
+          <div className="panel-head">
+            <div>
+              <h2 id="report-delete-title">
+                <Trash2 size={17} aria-hidden="true" /> Hapus data kehadiran
+              </h2>
+              <p className="muted">
+                Menghapus catatan kehadiran dan riwayat scan{" "}
+                {classId ? `kelas ${selectedClassName}` : "untuk semua kelas"} pada rentang{" "}
+                {rangeValid ? `${startDate} s.d. ${endDate}` : "tanggal yang valid"}. Pencarian
+                hanya memengaruhi tampilan serta unduhan.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="button-danger"
+              onClick={() => setDeleteOpen(true)}
+              disabled={!rangeValid}
+            >
+              <Trash2 size={15} aria-hidden="true" /> Hapus data rentang
+            </button>
+          </div>
+          {deleteNotice ? (
+            <p className="alert-success" role="status">
+              {deleteNotice}
+            </p>
+          ) : (
+            <p className="backup-hint">
+              Tindakan permanen. Data siswa, kelas, jadwal, kalender, dan pengajuan izin/sakit tidak
+              ikut terhapus. Alasan dan jumlah data yang dihapus tercatat di audit.
+            </p>
+          )}
+        </section>
+      ) : null}
+
+      {deleteOpen ? (
+        <DeleteRangeDialog
+          startDate={startDate}
+          endDate={endDate}
+          classId={classId}
+          className={selectedClassName}
+          onClose={() => setDeleteOpen(false)}
+          onDeleted={handleDeleted}
+        />
+      ) : null}
 
       <p className="report-footnote">
         <FileSpreadsheet size={14} aria-hidden="true" /> Unduhan mengikuti filter tanggal, kelas, dan pencarian yang aktif.

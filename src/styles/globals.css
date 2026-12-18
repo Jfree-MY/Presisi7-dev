@@ -1489,3 +1489,39 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .report-export-actions { width: 100%; margin-left: 0; }
   .report-export-actions .button-outline { flex: 1 1 auto; }
 }
+
+/* Hapus data kehadiran / pengajuan per rentang tanggal */
+.report-danger-panel,
+.request-danger-panel { border-color: var(--danger-border); background: #FFF8F8; }
+.report-danger-panel h2,
+.request-danger-panel h2 { display: flex; align-items: center; gap: 7px; }
+.report-danger-panel h2 svg,
+.request-danger-panel h2 svg { color: var(--danger); }
+.report-danger-panel .panel-head,
+.request-danger-panel .panel-head { margin-bottom: 10px; }
+.report-danger-panel .button-danger,
+.request-danger-panel .button-danger { margin-top: 0; flex: none; }
+.report-danger-panel .alert-success,
+.report-danger-panel .backup-hint,
+.request-danger-panel .alert-success,
+.request-danger-panel .backup-hint { margin: 0; }
+.request-danger-panel { margin-bottom: 14px; }
+.request-danger-filters { padding: 0; margin: 2px 0 10px; border-top: 0; }
+.request-danger-filters .form-field { flex: 1 1 170px; }
+.delete-impact { display: flex; flex-direction: column; gap: 10px; }
+.delete-impact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin: 0; }
+.delete-impact-grid div { border: 1px solid var(--border); border-radius: 10px; background: var(--surface-muted); padding: 9px 11px; }
+.delete-impact-grid dt { font-size: 10.5px; font-weight: 700; color: #475569; }
+.delete-impact-grid dd { margin: 3px 0 0; font-size: 19px; font-weight: 800; letter-spacing: -.4px; }
+.delete-impact-breakdown { display: flex; flex-wrap: wrap; gap: 6px; }
+.delete-impact-chip { display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 9px; background: #F1F5F9; color: #334155; font-size: 10.5px; font-weight: 700; }
+.delete-impact .alert-warning { margin: 0; }
+.delete-impact .alert-error { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.delete-impact .alert-error p { margin: 0; }
+.delete-impact .alert-error .button-quiet { margin-top: 0; background: #fff; }
+@media (max-width: 640px) {
+  .report-danger-panel .panel-head,
+  .request-danger-panel .panel-head { flex-direction: column; }
+  .report-danger-panel .button-danger,
+  .request-danger-panel .button-danger { width: 100%; min-height: 44px; }
+}

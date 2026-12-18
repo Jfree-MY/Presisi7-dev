@@ -7,6 +7,7 @@ import {
   type ReportSignature,
   type SchoolSignatureSettings,
 } from "./signature";
+import type { AttendanceDeleteImpact, AttendanceDeleteResult } from "./delete-range";
 
 export type ReportClass = { id: string; name: string };
 
@@ -232,6 +233,40 @@ export async function fetchAllRangeRecap(filters: {
     offset += pageSize;
   }
   return rows;
+}
+
+export async function fetchAttendanceDeleteImpact(
+  startDate: string,
+  endDate: string,
+  classId?: string,
+): Promise<AttendanceDeleteImpact> {
+  const { data, error } = await getSupabase().rpc("rpc_attendance_delete_impact", {
+    p_start_date: startDate,
+    p_end_date: endDate,
+    ...(classId ? { p_class_id: classId } : {}),
+  });
+  if (error) throw error;
+  return unwrapRpc<AttendanceDeleteImpact>(data);
+}
+
+export async function deleteAttendanceRange(input: {
+  startDate: string;
+  endDate: string;
+  classId?: string;
+  reason: string;
+  confirmation: string;
+  idempotencyKey: string;
+}): Promise<AttendanceDeleteResult> {
+  const { data, error } = await getSupabase().rpc("rpc_delete_attendance_range", {
+    p_start_date: input.startDate,
+    p_end_date: input.endDate,
+    ...(input.classId ? { p_class_id: input.classId } : {}),
+    p_reason: input.reason,
+    p_confirmation: input.confirmation,
+    p_idempotency_key: input.idempotencyKey,
+  });
+  if (error) throw error;
+  return unwrapRpc<AttendanceDeleteResult>(data);
 }
 
 export function useAttendanceRange(filters: {

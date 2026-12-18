@@ -139,7 +139,7 @@ begin
     v_alpa, 'izin', v_today, v_today, 'Lewat batas pengajuan', null,
     gen_random_uuid(), 'late_arrival', '23:58'
   );
-  if v_res->>'code' <> 'VALIDATION_ERROR' or v_res->>'message' not ilike '%sampai pukul 00:00%' then
+  if v_res->>'code' <> 'VALIDATION_ERROR' or v_res->>'message' not ilike '%batas waktu pengajuan izin datang terlambat maksimal pukul 00.00%' then
     raise exception 'Pengajuan setelah batas harus ditolak: %', v_res;
   end if;
 end;
@@ -286,6 +286,22 @@ begin
 
   perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
 
+  -- Selama sudah diverifikasi wali tetapi belum disetujui TU/Admin, laporan
+  -- menampilkan belum dicatat dengan keterangan khusus.
+  v_res := public.rpc_attendance_daily_report(v_today, null, 'HD-004', 500, 0);
+  if not coalesce((v_res->>'success')::boolean, false) then
+    raise exception 'Laporan harian gagal dimuat: %', v_res;
+  end if;
+  if not exists (
+    select 1
+    from jsonb_array_elements(v_res->'data'->'rows') elem
+    where elem->>'student_id' = v_none::text
+      and elem->>'status' is null
+      and elem->>'notes' = 'Pengajuan izin datang terlambat belum disetujui oleh TU'
+  ) then
+    raise exception 'Laporan belum dicatat untuk izin datang terlambat salah: %', v_res->'data'->'rows';
+  end if;
+
   -- Alpa yang sudah tercatat berubah menjadi terlambat.
   v_res := public.rpc_review_attendance_request(v_request, 'approved', 'Setuju', gen_random_uuid());
   if v_res->>'code' <> 'REQUEST_APPROVED' then
@@ -302,7 +318,7 @@ begin
   if v_status <> 'terlambat' then
     raise exception 'Status alpa harus menjadi terlambat, dapat %', v_status;
   end if;
-  if v_notes not ilike '%datang terlambat%23:58%' then
+  if v_notes not ilike '%izin datang terlambat sampai pukul 23.58%' then
     raise exception 'Catatan izin datang terlambat tidak ada: %', v_notes;
   end if;
 
@@ -319,7 +335,7 @@ begin
   if v_status <> 'terlambat' then
     raise exception 'Setengah hari tanpa scan harus tercatat terlambat, dapat %', v_status;
   end if;
-  if v_notes not ilike '%datang terlambat%23:58%' then
+  if v_notes not ilike '%izin datang terlambat sampai pukul 23.58%' then
     raise exception 'Catatan setengah hari tanpa scan tidak ada: %', v_notes;
   end if;
   if (v_res->'data'->>'applied_count')::integer <> 1 then
@@ -380,7 +396,7 @@ begin
   if v_status <> 'terlambat' or v_check_in is null then
     raise exception 'Izin datang terlambat harus tetap terlambat setelah scan: %, %', v_status, v_check_in;
   end if;
-  if v_notes not ilike '%Check-in dengan izin datang terlambat%23:58%' then
+  if v_notes not ilike '%Check-in dengan izin datang terlambat%23.58%' then
     raise exception 'Catatan scan setelah izin tidak ada: %', v_notes;
   end if;
 

@@ -1,6 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { getSupabase } from "../../lib/supabase";
 import { unwrapRpc } from "../../lib/rpc";
+import type {
+  LeaveRequestDeleteImpact,
+  LeaveRequestDeleteResult,
+} from "./delete-requests-range";
 
 export type LeaveRequestType = "izin" | "sakit";
 export type LeaveRequestStatus = "pending" | "approved" | "rejected";
@@ -43,6 +47,52 @@ export type LeaveRequestRow = {
   attachment_path: string | null;
   has_attachment: boolean;
 };
+
+export type LeaveRequestDeleteFilters = {
+  status: LeaveRequestStatus | "all";
+  requestType: LeaveRequestType | "all";
+  classId: string;
+};
+
+export async function fetchRequestDeleteImpact(
+  startDate: string,
+  endDate: string,
+  filters: LeaveRequestDeleteFilters,
+): Promise<LeaveRequestDeleteImpact> {
+  const { data, error } = await getSupabase().rpc("rpc_request_delete_impact", {
+    p_start_date: startDate,
+    p_end_date: endDate,
+    p_status: filters.status,
+    p_request_type: filters.requestType,
+    ...(filters.classId ? { p_class_id: filters.classId } : {}),
+  });
+  if (error) throw error;
+  return unwrapRpc<LeaveRequestDeleteImpact>(data);
+}
+
+export async function deleteAttendanceRequestsRange(input: {
+  startDate: string;
+  endDate: string;
+  status: LeaveRequestStatus | "all";
+  requestType: LeaveRequestType | "all";
+  classId: string;
+  reason: string;
+  confirmation: string;
+  idempotencyKey: string;
+}): Promise<LeaveRequestDeleteResult> {
+  const { data, error } = await getSupabase().rpc("rpc_delete_attendance_requests_range", {
+    p_start_date: input.startDate,
+    p_end_date: input.endDate,
+    p_status: input.status,
+    p_request_type: input.requestType,
+    ...(input.classId ? { p_class_id: input.classId } : {}),
+    p_reason: input.reason,
+    p_confirmation: input.confirmation,
+    p_idempotency_key: input.idempotencyKey,
+  });
+  if (error) throw error;
+  return unwrapRpc<LeaveRequestDeleteResult>(data);
+}
 
 export type LeaveRequestFilters = {
   status: LeaveRequestStatus | "all";

@@ -877,6 +877,10 @@ export type Database = {
         Args: { p_academic_year_id: string; p_idempotency_key?: string }
         Returns: Json
       }
+      rpc_attendance_delete_impact: {
+        Args: { p_class_id?: string; p_end_date: string; p_start_date: string }
+        Returns: Json
+      }
       rpc_attendance_daily_report: {
         Args: {
           p_class_id?: string
@@ -920,6 +924,16 @@ export type Database = {
           p_idempotency_key?: string
           p_payload: Json
           p_reason: string
+        }
+        Returns: Json
+      }
+      rpc_request_delete_impact: {
+        Args: {
+          p_class_id?: string
+          p_end_date: string
+          p_request_type?: string
+          p_start_date: string
+          p_status?: string
         }
         Returns: Json
       }
@@ -1010,6 +1024,30 @@ export type Database = {
           p_calendar_id: string
           p_idempotency_key?: string
           p_reason: string
+        }
+        Returns: Json
+      }
+      rpc_delete_attendance_requests_range: {
+        Args: {
+          p_class_id?: string
+          p_confirmation: string
+          p_end_date: string
+          p_idempotency_key?: string
+          p_reason: string
+          p_request_type?: string
+          p_start_date: string
+          p_status?: string
+        }
+        Returns: Json
+      }
+      rpc_delete_attendance_range: {
+        Args: {
+          p_class_id?: string
+          p_confirmation: string
+          p_end_date: string
+          p_idempotency_key?: string
+          p_reason: string
+          p_start_date: string
         }
         Returns: Json
       }

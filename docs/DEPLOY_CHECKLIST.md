@@ -75,8 +75,11 @@ Pastikan `consoleErrors` kosong dan `failedResponses` kosong. Jalankan `P7_E2E_M
    - Ekstensi `pg_cron` aktif dan `cron.job` memuat `presisi7-daily-alpa` dengan jadwal `5 * * * *` dan `active = true`.
    - `cron.job` juga memuat `presisi7-maintenance-cleanup` dengan jadwal `0 3 * * 0` dan `active = true`.
    - RPC `rpc_scheduler_health` ada dan hanya dapat dieksekusi admin/TU.
+   - RPC `rpc_attendance_delete_impact(date, date, uuid)` dan `rpc_delete_attendance_range(date, date, text, text, uuid, uuid)` ada dan hanya dapat dieksekusi `authenticated`; keduanya menolak non-Admin.
+   - RPC `rpc_request_delete_impact(date, date, text, text, uuid)` dan `rpc_delete_attendance_requests_range(date, date, text, text, uuid, text, text, uuid)` ada dan hanya dapat dieksekusi `authenticated`; keduanya menolak non-Admin.
+   - Policy `leave_attachments_delete_admin` pada `storage.objects` ada dan hanya mengizinkan Admin menghapus bucket `leave-attachments`.
    - Security Advisor tidak menampilkan temuan level `ERROR`.
-5. Jalankan `schema_invariants.sql`, `school_settings_smoke.sql`, `notifications_smoke.sql`, `password_change_smoke.sql`, `maintenance_cleanup_smoke.sql`, `scheduler_health_smoke.sql`, `alpa_after_checkout_smoke.sql`, `backup_restore_reset_smoke.sql`, dan `function_grants_smoke.sql`. Semuanya berjalan di dalam transaksi dan diakhiri rollback, jadi tidak mengubah data.
+5. Jalankan `schema_invariants.sql`, `school_settings_smoke.sql`, `notifications_smoke.sql`, `password_change_smoke.sql`, `maintenance_cleanup_smoke.sql`, `scheduler_health_smoke.sql`, `alpa_after_checkout_smoke.sql`, `request_half_day_smoke.sql`, `late_arrival_lifecycle_smoke.sql`, `delete_attendance_range_smoke.sql`, `delete_requests_range_smoke.sql`, `delete_range_filters_smoke.sql`, `backup_restore_reset_smoke.sql`, dan `function_grants_smoke.sql`. Semuanya berjalan di dalam transaksi dan diakhiri rollback, jadi tidak mengubah data.
 
 ## 3. Edge Function
 

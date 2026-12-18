@@ -7,6 +7,7 @@ import { unwrapRpc } from "../../lib/rpc";
 import { newUuid } from "../../lib/uuid";
 import type { LeaveRequestRow } from "./queries";
 import { describeDayPart } from "./queries";
+import { lateArrivalNote, PENDING_LATE_ARRIVAL_NOTE } from "./late-arrival";
 
 export type ReviewDecision = "approved" | "rejected" | "verified";
 
@@ -99,7 +100,9 @@ export function ReviewDialog({ open, request, decision, onClose, onSaved }: Prop
         queryClient.invalidateQueries({ queryKey: ["portal-today"] }),
       ]);
       if (decision === "approved") {
-        if (request && request.day_part !== "full_day") {
+        if (request?.day_part === "late_arrival") {
+          onSaved("Pengajuan izin datang terlambat disetujui.");
+        } else if (request && request.day_part !== "full_day") {
           const pending = (result.pending_count ?? 0) > 0
             ? " Siswa tetap discan sesuai jam yang disetujui."
             : "";
@@ -133,10 +136,12 @@ export function ReviewDialog({ open, request, decision, onClose, onSaved }: Prop
       }
       description={
         decision === "verified"
-          ? "Pengajuan akan diteruskan ke TU/Admin untuk keputusan akhir. Verifikasi tidak mengubah catatan kehadiran."
+          ? request?.day_part === "late_arrival"
+            ? `Pengajuan diteruskan ke TU/Admin untuk keputusan akhir. Selama belum disetujui, laporan menampilkan belum dicatat dengan keterangan ${PENDING_LATE_ARRIVAL_NOTE}.`
+            : "Pengajuan akan diteruskan ke TU/Admin untuk keputusan akhir. Verifikasi tidak mengubah catatan kehadiran."
           : decision === "approved"
             ? request?.day_part === "late_arrival"
-              ? "Izin datang terlambat disetujui. Tanggal tersebut langsung tercatat terlambat, dan scan saat datang tetap diterima sampai jam yang disetujui."
+              ? `Izin datang terlambat disetujui. Laporan mencatat Terlambat dengan keterangan "${lateArrivalNote(request.partial_at)}". Siswa harus scan masuk sampai batas itu; bila tidak, tercatat alpa, dan bila sudah scan masuk tetapi tidak scan pulang, tercatat bolos.`
               : request?.day_part === "early_leave"
                 ? "Izin pulang lebih awal disetujui. Scan pulang diterima mulai jam yang disetujui dan status hadir tidak diubah."
                 : "Tanggal yang disetujui akan dicatat sebagai izin atau sakit. Kehadiran hadir dapat ditimpa bila pengajuan dibuat pada jam sekolah pada tanggal yang sama."

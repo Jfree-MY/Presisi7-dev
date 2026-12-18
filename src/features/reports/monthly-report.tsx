@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from "react";
-import { CalendarRange, Download, FileSpreadsheet, FileText, Search } from "lucide-react";
+import { CalendarRange, FileSpreadsheet, FileText, Search } from "lucide-react";
 import {
   fetchMonthlyReport,
   useMonthlyReport,
@@ -25,6 +25,8 @@ import {
 } from "./status";
 import type { ReportSignature } from "./signature";
 
+const PAGE_SIZE = 50;
+
 type Props = {
   classes: ReportClass[];
   formula: string;
@@ -42,6 +44,7 @@ export function MonthlyReport({ classes, formula, signature }: Props) {
   const [classId, setClassId] = useState("");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [isExporting, setIsExporting] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -51,6 +54,10 @@ export function MonthlyReport({ classes, formula, signature }: Props) {
     return () => window.clearTimeout(timer);
   }, [search]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [month, classId, debouncedSearch]);
+
   const reportQuery = useMonthlyReport(
     { month, classId, search: debouncedSearch },
     Boolean(month),
@@ -59,6 +66,9 @@ export function MonthlyReport({ classes, formula, signature }: Props) {
   const rows = reportQuery.data?.rows ?? [];
   const days = reportQuery.data?.days ?? daysInMonth(month);
   const dayTypes = reportQuery.data?.day_types ?? {};
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedRows = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const dayList = useMemo(
     () => Array.from({ length: days }, (_, index) => index + 1),
     [days],
@@ -362,24 +372,6 @@ export function MonthlyReport({ classes, formula, signature }: Props) {
                   Kolom tanggal menyesuaikan jumlah hari pada bulan ({days} hari). Kolom merah menandai hari libur sekolah, kolom abu-abu menandai akhir pekan.
                 </p>
               </div>
-              <div className="report-export-actions">
-                <button
-                  type="button"
-                  className="button-quiet button-compact"
-                  onClick={() => void handleExport()}
-                  disabled={isExporting || isExportingPdf || rows.length === 0}
-                >
-                  <Download size={14} aria-hidden="true" /> .xlsx
-                </button>
-                <button
-                  type="button"
-                  className="button-quiet button-compact"
-                  onClick={() => void handleExportPdf()}
-                  disabled={isExporting || isExportingPdf || rows.length === 0}
-                >
-                  <Download size={14} aria-hidden="true" /> PDF
-                </button>
-              </div>
             </div>
 
             <div className="matrix-legend">
@@ -441,7 +433,7 @@ export function MonthlyReport({ classes, formula, signature }: Props) {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((row) => (
+                    {pagedRows.map((row) => (
                       <tr key={row.student_id}>
                         <th scope="row" className="matrix-sticky">
                           <span className="report-student">{row.student_name}</span>
@@ -476,6 +468,34 @@ export function MonthlyReport({ classes, formula, signature }: Props) {
                 </table>
               </div>
             )}
+
+            {rows.length > PAGE_SIZE ? (
+              <div className="pagination">
+                <span>
+                  Menampilkan {(currentPage - 1) * PAGE_SIZE + 1} sampai{" "}
+                  {Math.min(currentPage * PAGE_SIZE, rows.length)} dari {rows.length} siswa
+                </span>
+                <div className="pagination-actions">
+                  <button
+                    type="button"
+                    className="button-quiet button-compact"
+                    disabled={currentPage <= 1}
+                    onClick={() => setPage(Math.max(1, currentPage - 1))}
+                  >
+                    Sebelumnya
+                  </button>
+                  <span>Halaman {currentPage} / {totalPages}</span>
+                  <button
+                    type="button"
+                    className="button-quiet button-compact"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
+                  >
+                    Berikutnya
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
         </>
       )}
